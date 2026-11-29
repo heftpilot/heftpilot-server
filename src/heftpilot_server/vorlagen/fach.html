@@ -1,0 +1,37 @@
+{% extends "basis.html" %}
+{% block titel %}{{ fach.name }}{% endblock %}
+{% block pfad %}<a href="{{ basis }}/{{ klasse.ordner }}/">Klasse {{ klasse.name }}</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }}</p>{% endblock %}
+{% macro liste(dokumente) %}
+<ul class="raster">
+  {% for d in dokumente %}
+  <li><a href="{{ basis }}/{{ klasse.ordner }}/{{ d.schluessel }}">
+    <b>{{ d.titel }}</b>
+    <span class="leise">
+      {%- if d.heftseite %}Heft{% if d.heft and d.heft > 1 %} {{ d.heft }}{% endif %} S. {{ d.heftseite }}{% if d.datum %} · {% endif %}{% endif -%}
+      {{ d.datum | datum_de }}</span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+{% block inhalt %}
+{% if hat_heft %}
+<nav class="wege">
+  <a class="haupt" href="{{ basis }}/{{ klasse.ordner }}/{{ fach.id }}/stand">Stand der Hefte – fehlt etwas?</a>
+</nav>
+{% endif %}
+{% if hefte_links %}
+{# account area: from the subject to its notebooks (or a teacher's photos) #}
+<nav class="wege">
+  {% for label, weg in hefte_links %}<a href="{{ pfad ~ weg }}">{{ label }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% if eintraege %}
+<h2>Hefteinträge</h2>
+{{ liste(eintraege) }}
+{% endif %}
+{% if vokabeln %}
+<h2>Vokabeln</h2>
+{{ liste(vokabeln) }}
+{% endif %}
+{% endblock %}

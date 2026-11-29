@@ -1,0 +1,210 @@
+{% extends "basis.html" %}
+{% block titel %}Übersicht{% endblock %}
+{% block unter %}<p class="unter">{{ person.anzeigename }} · {{ person.email }}</p>{% endblock %}
+{% block inhalt %}
+{% macro kacheln(liste, art="") %}
+<ul class="kacheln{% if art %} {{ art }}{% endif %}">
+  {% for t in liste %}
+  <li><a href="{{ pfad ~ t.weg if t.weg.startswith('/') else t.weg }}"><b>{{ t.titel }}{% if t.zahl %} ({{ t.zahl }}){% endif %}</b><span>{{ t.text }}</span></a></li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+{% macro gruppiert(liste) %}
+{% for g in gruppen %}{% set teil = liste|selectattr("gruppe", "equalto", g)|list %}{% if teil %}
+{# reading is one tile that names itself: no heading above it #}
+{% if g != "Lesen" %}<p class="gruppe">{{ g }}</p>{% endif %}
+{{ kacheln(teil) }}
+{% endif %}{% endfor %}
+{% endmacro %}
+{% if eingeschraenkt %}
+<div class="kasten meldung hinweis">Eingeschränkt angemeldet (Link aus einem anderen Browser):
+  lesen und Einstellungen. Zum Hochladen von Heftseiten und für Moderator-Funktionen
+  <a href="{{ pfad }}/konto/bestaetigen">diesen Browser bestätigen</a>.</div>
+{% endif %}
+{% for b in uebersicht %}
+{% set k = b.klasse %}
+<details class="klasse"{% if b.offen_zeigen or uebersicht|length == 1 %} open{% endif %}>
+  <summary><span class="name">{{ k|klassenname }}</span>
+    <span class="marken"><span class="etikett">{{ b.rolle }}</span>{% if b.zu_tun_kacheln %}<span class="etikett wichtig">{{ b.zu_tun_kacheln|length }} zu tun</span>{% endif %}</span></summary>
+  {# what is open first (never folded away), then favourites (chosen on
+     /konto/favoriten) with the rest folded away – or all tiles grouped by
+     what one does (konto.GRUPPEN, the same for every role) #}
+  {% if b.zu_tun_kacheln %}
+  <p class="gruppe">Zu tun</p>
+  {{ kacheln(b.zu_tun_kacheln, "wichtig") }}
+  {% endif %}
+  {% if b.favoriten %}
+  <p class="gruppe">Favoriten</p>
+  {{ kacheln(b.favoriten) }}
+  {% set rest = b.kacheln|rejectattr("schluessel", "in", b.favoriten|map(attribute="schluessel")|list)|list %}
+  {% if rest %}
+  <details class="alle">
+    <summary>Alle Funktionen ({{ rest|length }} weitere)</summary>
+    {{ gruppiert(rest) }}
+  </details>
+  {% endif %}
+  {% else %}
+  {{ gruppiert(b.kacheln) }}
+  {% endif %}
+  {% if b.kacheln|length > 3 %}
+  <p class="leise favoriten-link"><a href="{{ pfad }}/konto/favoriten">{{ "Favoriten ändern" if b.favoriten else a("Favoriten wählen – nur das zeigen, was du oft brauchst", "Favoriten wählen – nur das zeigen, was Sie oft brauchen") }}</a></p>
+  {% endif %}
+  {% if b.lesen and not b.app_zugang %}
+  <p class="leise">App: unter Einstellungen → Eltern-Bereich → Inhalte-Server die Adresse
+    <b>{{ b.app_adresse }}</b> mit Benutzer und Passwort der Klasse eintragen.</p>
+  {% endif %}
+</details>
+{% else %}
+<div class="kasten">{{ a("Deinem", "Ihrem") }} Konto ist noch keine Klasse zugeordnet.</div>
+{% endfor %}
+{% set schulen = [] %}{% for b in uebersicht if b.klasse.schule and b.klasse.schule.webseite and b.klasse.schule not in schulen %}{% set _ = schulen.append(b.klasse.schule) %}{% endfor %}
+{% if schulen %}
+<p class="leise">Webseite der Schule:
+  {% for sch in schulen %}<a href="{{ sch.webseite }}" rel="noopener noreferrer">{{ sch.name or sch.kuerzel|upper }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+{% endif %}
+
+{# folded like a class; open when coming from the tile „KI verbinden“ #}
+<details class="klasse konto" id="konto"{% if ki_offen %} open{% endif %}>
+<summary><span class="name">Mein Konto</span>
+  <span class="marken"><span class="etikett">Mails, Browser, Datenschutz</span></span></summary>
+{# one card with a row per setting (like a settings list), not a box each #}
+<div class="liste">
+<details class="bereich" id="mails">
+  <summary><span class="name">Mails</span>
+    <span class="marken"><span class="etikett">{{ "neue Inhalte: an" if neue_inhalte else "neue Inhalte: aus" }}</span></span></summary>
+  <form method="post" action="{{ pfad }}/konto/einstellungen">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if neue_inhalte %}
+    <p>{{ a("Du bekommst", "Sie bekommen") }} eine Mail, wenn neue Hefteinträge oder Vokabeln dazukommen.</p>
+    <input type="hidden" name="neue_inhalte" value="nein">
+    <button type="submit" class="leise">Keine Mails mehr dazu</button>
+    {% else %}
+    <p>{{ a("Du bekommst", "Sie bekommen") }} keine Mail, wenn neue Inhalte dazukommen.</p>
+    <input type="hidden" name="neue_inhalte" value="ja">
+    <button type="submit" class="leise">Mails zu neuen Inhalten bekommen</button>
+    {% endif %}
+  </form>
+  {% if heftdienst_mails is not none %}
+  <form method="post" action="{{ pfad }}/konto/einstellungen">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if heftdienst_mails %}
+    <p>Heftcrew: Montags erinnert {{ a("dich", "Sie") }} eine Mail an {{ a("deine", "Ihre") }} Fächer der Woche, donnerstags nur,
+      wenn zu einer Stunde noch nichts da ist.</p>
+    <input type="hidden" name="heftdienst" value="nein">
+    <button type="submit" class="leise">Keine Erinnerungen der Heftcrew</button>
+    {% else %}
+    <p>Heftcrew: keine Erinnerungen per Mail.</p>
+    <input type="hidden" name="heftdienst" value="ja">
+    <button type="submit" class="leise">Erinnerungen der Heftcrew bekommen</button>
+    {% endif %}
+  </form>
+  {% endif %}
+  {% if entwurf_mails is not none %}
+  <form method="post" action="{{ pfad }}/konto/einstellungen">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if entwurf_mails %}
+    <p>Freigabe: Speichern andere Moderatoren Entwürfe, {{ a("bekommst du", "bekommen Sie") }} höchstens einmal am Tag
+      eine Mail mit den Links zum Freigeben.</p>
+    <input type="hidden" name="entwuerfe" value="nein">
+    <button type="submit" class="leise">Keine Mails zu Entwürfen</button>
+    {% else %}
+    <p>Freigabe: keine Mails zu Entwürfen anderer Moderatoren.</p>
+    <input type="hidden" name="entwuerfe" value="ja">
+    <button type="submit" class="leise">Mails zu Entwürfen bekommen</button>
+    {% endif %}
+  </form>
+  {% endif %}
+</details>
+
+<details class="bereich" id="anrede">
+  <summary><span class="name">Anrede</span>
+    <span class="marken"><span class="etikett">{{ a("du", "Sie") }}</span></span></summary>
+  <form method="post" action="{{ pfad }}/konto/einstellungen">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p>{{ a("Heftpilot duzt dich auf den Seiten und in Mails.", "Heftpilot siezt Sie auf den Seiten und in Mails.") }}
+      Die App duzt immer – sie ist für die Kinder.</p>
+    <input type="hidden" name="anrede" value="{{ a('sie', 'du') }}">
+    <button type="submit" class="leise">{{ a("Lieber siezen", "Lieber duzen") }}</button>
+  </form>
+</details>
+
+<details class="bereich">
+  <summary><span class="name">Angemeldete Browser</span>
+    <span class="marken"><span class="etikett">{{ sitzungen|length }} Browser</span></span></summary>
+  {% for b in sitzungen %}
+  <div class="zeile">
+    <span>{{ b.browser or "Browser" }}{% if b.id == aktuell %} <b>(dieser)</b>{% endif %}{% if b.stufe != "voll" %} · eingeschränkt{% endif %}<br>
+      <span class="leise">seit {{ b.erstellt|zeit("%d.%m.%Y") }}</span></span>
+    <form class="inline" method="post" action="{{ pfad }}/konto/sitzung/beenden">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="sitzung" value="{{ b.id }}">
+      <button type="submit" class="leise">abmelden</button>
+    </form>
+  </div>
+  {% endfor %}
+</details>
+
+{% if mcp_adresse or verbindungen %}
+<details class="bereich" id="ki"{% if ki_offen %} open{% endif %}>
+  <summary><span class="name">KI-Programme</span>
+    <span class="marken"><span class="etikett">{{ verbindungen|length ~ " verbunden" if verbindungen else "nicht verbunden" }}</span></span></summary>
+  {% if mcp_adresse %}
+  <p>{{ a("Du moderierst eine Klasse und kannst dein", "Sie moderieren eine Klasse und können Ihr") }} eigenes KI-Programm (z. B. Claude)
+    mit Heftpilot verbinden – als Connector bzw. MCP-Server mit der Adresse
+    <br><b>{{ mcp_adresse }}</b>
+    {% if betreiber %}<br><span class="leise">Betreiber: {{ betreiber }}</span>{% endif %}</p>
+  <p><a href="{{ pfad }}/konto/ki-verbinden">So geht das Verbinden in Claude ›</a></p>
+  {% endif %}
+  {% for v in verbindungen %}
+  <div class="zeile">
+    <span>{{ v.name }}<br>
+      <span class="leise">seit {{ v.erstellt|zeit("%d.%m.%Y") }} · zuletzt
+        {{ v.zuletzt_genutzt|zeit("%d.%m.%Y") }}</span></span>
+    <form class="inline" method="post" action="{{ pfad }}/konto/mcp/trennen">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="verbindung" value="{{ v.id }}">
+      <button type="submit" class="leise">trennen</button>
+    </form>
+  </div>
+  {% endfor %}
+</details>
+{% endif %}
+
+{% if uebersicht %}
+<details class="bereich">
+  <summary><span class="name">Klassen</span>
+    <span class="marken"><span class="etikett">{{ uebersicht|length }} Klasse{% if uebersicht|length != 1 %}n{% endif %}</span></span></summary>
+  {% for b in uebersicht %}
+  <div class="zeile">
+    <span>{{ b.klasse|klassenname }}<br><span class="leise">{{ b.rolle }}</span></span>
+    <a class="leise" href="{{ pfad }}/konto/austreten?klasse={{ b.klasse.ordner }}">Klasse verlassen</a>
+  </div>
+  {% endfor %}
+</details>
+{% endif %}
+
+<details class="bereich">
+  <summary><span class="name">Datenschutz und meine Daten</span></summary>
+  <p><a href="{{ pfad }}/konto/bedingungen">Beitragsbedingungen</a> (vor dem ersten Hochladen
+    zu bestätigen) · <a href="{{ datenschutz }}" rel="noopener noreferrer">Datenschutz</a></p>
+  <p><a class="knopf nur-browser" href="{{ pfad }}/konto/meine-daten.zip">Meine Daten herunterladen</a>
+    <span class="nur-app leise">„Meine Daten herunterladen“ geht im Browser auf www.heftpilot.de.</span></p>
+  <p class="leise">Alles, was Heftpilot über {{ a("dich", "Sie") }} speichert, als ZIP: Konto, Rollen, Zugang
+    für die App (ohne Passwort), Anmeldungen, Heftcrew, {{ a("deine Abschriften, was du im
+    Protokoll getan hast, und die Fotos, die du hochgeladen hast", "Ihre Abschriften, was Sie im
+    Protokoll getan haben, und die Fotos, die Sie hochgeladen haben") }}.</p>
+</details>
+
+<details class="bereich gefahr">
+  <summary><span class="name">Konto löschen</span></summary>
+  <p>Löscht {{ a("dein", "Ihr") }} Konto mit allen Anmeldungen und Einstellungen.
+    <a href="{{ pfad }}/konto/loeschen">Konto löschen …</a></p>
+</details>
+</div>
+</details>
+
+<form class="abmelden" method="post" action="{{ pfad }}/konto/abmelden">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" class="leise">Abmelden</button>
+</form>
+{% endblock %}

@@ -1,0 +1,16 @@
+{# The way of a notebook page into the app, the same on every page of it
+   (27.11.2026: the way photo → entry was too cryptic). [schritt]: 1–5, the
+   current one marked; [klasse] optional for the links. #}
+{% set k_param = ("?klasse=" ~ klasse.ordner) if klasse is defined and klasse else "" %}
+<nav class="schritte" aria-label="Weg in die App">
+  {% for nr, name, weg in [(1, "Foto", "/konto/scans/" ~ k_param),
+                           (2, "Zuordnen", "/konto/scans/abschreiben" ~ k_param),
+                           (3, "Abschreiben", "/konto/scans/abschreiben" ~ k_param),
+                           (4, "Freigeben", "/konto/entwuerfe/"),
+                           (5, "In der App", "")] %}
+  {% if nr == schritt %}<span class="aktiv" aria-current="step">{{ nr }} {{ name }}</span>
+  {% elif weg %}<a href="{{ pfad ~ weg }}">{{ nr }} {{ name }}</a>
+  {% else %}<span>{{ nr }} {{ name }}</span>{% endif %}
+  {% if not loop.last %}<span class="pfeil" aria-hidden="true">›</span>{% endif %}
+  {% endfor %}
+</nav>

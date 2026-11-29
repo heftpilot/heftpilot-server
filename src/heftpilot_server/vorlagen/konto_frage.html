@@ -1,0 +1,17 @@
+{% extends "basis.html" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block inhalt %}
+<div class="kasten schmal">
+  {% for absatz in absaetze %}<p>{{ absatz }}</p>{% endfor %}
+  <form method="post" action="{{ pfad }}{{ ziel }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for name, wert in felder.items() %}
+    <input type="hidden" name="{{ name }}" value="{{ wert }}">
+    {% endfor %}
+    <input type="hidden" name="bestaetigt" value="ja">
+    <button type="submit" class="gefahr">{{ knopf }}</button>
+    <a href="{{ pfad }}{{ zurueck }}">Abbrechen</a>
+  </form>
+</div>
+{% endblock %}

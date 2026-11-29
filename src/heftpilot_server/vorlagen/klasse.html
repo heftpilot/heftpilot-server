@@ -1,0 +1,27 @@
+{% extends "basis.html" %}
+{% block titel %}Klasse {{ klasse.name }}{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }} · Abschriften aus dem Heft</p>{% endblock %}
+{% block inhalt %}
+{% if faecher %}
+<nav class="wege">
+  <a class="haupt" href="{{ basis }}/{{ klasse.ordner }}/zeitraum">Was war wann? – zum Nachtragen</a>
+</nav>
+<h2>Fächer</h2>
+<ul class="raster">
+  {% for f, n in faecher %}
+  <li><a href="{{ basis }}/{{ klasse.ordner }}/{{ f.id }}/">
+    <b>{{ f.name }}</b>
+    <span class="leise">{{ n }} {{ "Eintrag" if n == 1 else "Einträge" }}</span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="kasten">Hier steht noch nichts.</div>
+{% endif %}
+{% if stand %}
+<h2>Stand der Hefte – fehlt etwas?</h2>
+<nav class="wege">
+  {% for f in stand %}<a href="{{ basis }}/{{ klasse.ordner }}/{{ f.id }}/stand">{{ f.name }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% endblock %}

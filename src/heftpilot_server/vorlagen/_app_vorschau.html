@@ -1,0 +1,19 @@
+{# the web app embedded (konto_vorschau.py): opened, the frame loads; „Maximieren“
+   covers the window (checkbox, CSS) and goes full screen where the browser can
+   (vorschau.js); „In neuem Tab“ next to it. Needs [vorschau_url]; [vorschau_offen]:
+   unfolded from the start (draft page). #}
+<details class="bereich app-vorschau" id="app-vorschau"{% if vorschau_offen %} open{% endif %}>
+  <summary><span class="name">In der App ansehen</span>
+    <span class="leise">– die echte App im Browser, nichts wird gespeichert</span></summary>
+  <input type="checkbox" id="app-gross" class="app-gross" aria-label="Vorschau maximieren">
+  <div class="app-rahmen" id="app-rahmen">
+    <div class="app-leiste">
+      <label for="app-gross" class="knopf klein app-max">Maximieren</label>
+      <label for="app-gross" class="knopf klein app-min">Verkleinern</label>
+      <a class="knopf klein leise nur-browser" href="{{ vorschau_url }}" target="_blank" rel="noopener">In neuem Tab</a>
+    </div>
+    <iframe src="{{ vorschau_url }}" loading="lazy" title="Vorschau in der App"
+            allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+  </div>
+</details>
+<script src="{{ pfad }}/konto/vorschau.js?v={{ vorschau_js_version }}" defer></script>

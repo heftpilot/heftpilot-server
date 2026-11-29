@@ -1,0 +1,173 @@
+{% extends "basis.html" %}
+{% block titel %}Abschreiben – Klasse {{ klasse.name }}{% if demo %} (Demo){% endif %}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a> ›
+  <a href="{{ pfad }}/konto/scans/?klasse={{ klasse.ordner }}">Scannen</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }}</p>{% endblock %}
+{% block inhalt %}
+{% with schritt = 3 %}{% include "_schritte.html" %}{% endwith %}
+{% set offen = nach_stand.zuordnen|length + nach_stand.abschreiben|length + nach_stand.vergleichen|length %}
+{% if offen %}
+{# how to start, on top and open, both ways side by side (27.11.2026: the
+   connected way alone looked like the only one – the full prompt with the
+   video choice, the photo to download and the field for the answer are on
+   the editor page of each photo, „abschreiben“ below) #}
+<div class="kasten">
+  {# per photo below: „In Claude“ (connected, the sentence names the photo) or
+     „Andere KI“ (the editor: photo, long prompt with the video choice, field
+     for the answer) – Michael's test 27.11.2026 #}
+  <p><b>So {{ a("startest du", "starten Sie") }} das Abschreiben:</b> unten bei einem Foto
+    {% if ki_erlaubt %}<b>„In Claude“</b> (mit Heftpilot verbunden{% if not ki_verbunden %} –
+    <a href="{{ pfad }}/konto/?ki=1#ki">so verbinden</a>{% endif %}) oder {% endif %}<b>„Andere KI“</b>
+    (ChatGPT, Gemini … – dort Foto, ausführlicher Prompt und das Feld für die Antwort).</p>
+  {% if ki_erlaubt %}
+  {# Claude only, over MCP (Michael, 27.11.2026): the sentence filled in, on a
+     phone the Claude app opens – just tap send #}
+  <p><a class="knopf" href="https://claude.ai/new?q={{ ('Schreib in Heftpilot alle offenen Fotos der Klasse ' ~ klasse.name ~ ' ab: erst zuordnen, dann abschreiben, prüfen und als Entwurf speichern.')|urlencode }}"
+        target="_blank" rel="noopener noreferrer">Alle offenen in Claude</a></p>
+  {% endif %}
+  <p class="leise">Danach unter <a href="{{ pfad }}/konto/entwuerfe/">Freigeben</a> mit dem Foto vergleichen.</p>
+</div>
+{% endif %}
+{# folded: the box above says how to start (27.11.2026) #}
+<details class="bereich">
+  <summary><span class="name">So kommen die Heftseiten in die App</span></summary>
+  <ol>
+    <li><b>Zuordnen:</b> Auf der Seite des Scans eintragen, wo er ins Heft gehört –
+      die Seitenzahl (Vokabelheft) oder das Datum des Eintrags (Hefter). Geht ein Eintrag
+      über mehrere Fotos, bekommen sie Teil 1, 2 … (macht der Server meist selbst).
+      Buchseiten oder Verlagsblätter in einem PDF dort als einzelne Seite löschen.</li>
+    <li><b>Abschreiben</b> – zwei Wege:
+      <ul>
+        {% if ki_erlaubt %}
+        <li><b>Mit Claude</b>, verbunden mit Heftpilot{% if not ki_verbunden %}
+          (<a href="{{ pfad }}/konto/?ki=1#ki">so verbinden</a>){% endif %}: bei einem Foto
+          „In Claude“ oder oben „Alle offenen in Claude“ – die Claude-App öffnet sich mit dem
+          Auftrag, nur noch senden. Claude ordnet zu, schreibt ab, prüft und legt Entwürfe an.</li>
+        {% else %}
+        {# no dead end (27.11.2026): connecting is not open for this account #}
+        <li><b>Mit verbundenem KI-Programm:</b> zurzeit für {{ a("dein", "Ihr") }} Konto noch nicht
+          freigeschaltet – bitte den Weg ohne Verbindung nehmen.</li>
+        {% endif %}
+        <li><b>Ohne Verbindung</b>, mit jedem KI-Programm, das Fotos liest (auch ChatGPT oder
+          Gemini kostenlos): unten bei der Seite auf „Andere KI“, dort den
+          <i>Prompt zum Kopieren</i> zusammen mit dem Foto ins KI-Programm geben, die
+          Antwort zurück in den Editor, „Prüfen und Vorschau“, „Als Entwurf speichern“.
+          Mehrere Seiten eines Hefts offen (z. B. die halbe Seite von letztem Mal und die
+          nächste)? Mit „alle … auf einmal“ geht das in einem Durchgang.
+          Oder selbst abtippen – wie die Datei aufgebaut ist und welche Abfragen die App
+          daraus macht, steht in der <a href="{{ pfad }}/konto/hilfe">Hilfe zum Aufbau</a>.</li>
+      </ul></li>
+    <li><b>Nichts abzuschreiben?</b> Stundenablauf, Übungen ohne neuen Stoff oder schon
+      Abgeschriebenes auf der Seite des Scans als „nicht abschreiben“ kennzeichnen – dann ist es
+      aus dieser Liste weg.</li>
+    <li><b>Freigeben:</b> Unter <a href="{{ pfad }}/konto/entwuerfe/">Freigeben</a> die
+      Abschrift mit dem Foto vergleichen und freigeben – erst dann ist sie in der App.
+      Am besten gibt ein anderer Moderator frei (vier Augen).</li>
+  </ol>
+</details>
+
+{% if not offen and not nach_stand.freigeben %}
+<div class="kasten meldung ok">Nichts offen – alle hochgeladenen Seiten sind abgeschrieben.</div>
+{% endif %}
+
+{% macro zeile(a, aktion, ziel) %}
+<div class="zeile">
+  <span class="mit-bild">{% for y in a.teile or [a.seite] %}<a href="{{ pfad }}/konto/scans/{{ y.original_id }}?zurueck=abschreiben"><img
+      class="daumen" loading="lazy" src="{{ pfad }}/konto/scans/seite/{{ y.id }}/bild"
+      alt="{% if a.teile|length > 1 %}Teil {{ y.teil }}{% endif %}"></a>{% endfor %}
+    <span>{% set o = a.seite.original %}{% if o.heft and o.heft_unklar %}<a href="{{ pfad }}/konto/scans/{{ o.id }}?zurueck=abschreiben">{{ o.heft.fach.name }} – Heft unklar (vorerst {{ o.heft.name }})</a>{% elif o.heft %}<a href="{{ pfad }}/konto/scans/hefte/{{ o.heft_id }}">{{ o.heft.fach.name }} – {{ o.heft.name }}</a>{% endif %}
+      {% if a.seite.heftstelle %}· <b>{{ stelle_text(a.seite.heftstelle) }}</b>{% if a.teile|length > 1 %} ({{ a.teile|length }} Fotos){% endif %}{% if aktion in ("abschreiben", "vergleichen") %}
+        <a class="leise" href="{{ pfad }}/konto/scans/{{ a.seite.original_id }}?zurueck=abschreiben#seite-{{ a.seite.nr }}">{{ "Seite" if o.heft and o.heft.ordnung == "seite" else "Datum" }} ändern</a>{% endif %}{% endif %}<br>
+      <span class="leise">{{ o.dateiname or "Scan" }}{% if (o.seiten or 1) > 1 %}, Seite {{ a.seite.nr }}{% endif %}
+        · {{ o.hochgeladen|zeit("%d.%m.%Y", "") }}
+        {% if a.abschrift %}· Abschrift {% if a.abschrift.status == "freigegeben" %}<a href="{{ pfad }}/konto/lesen/{{ klasse.ordner }}/{{ a.abschrift.schluessel }}">„{{ a.abschrift.titel }}“</a>{% else %}„{{ a.abschrift.titel }}“{% endif %}{% endif %}</span></span></span>
+  {% if aktion in ("abschreiben", "vergleichen") %}
+  {# two ways per photo (27.11.2026): Claude over MCP with a sentence naming
+     exactly this photo, or another AI in the editor #}
+  <span class="aktionen">
+    {% if ki_erlaubt %}{% set st = (", " ~ stelle_text(a.seite.heftstelle)) if a.seite.heftstelle else "" %}
+    <a class="knopf klein" target="_blank" rel="noopener noreferrer"
+       href="https://claude.ai/new?q={{ ('Schreib in Heftpilot (Klasse ' ~ klasse.name ~ ') das Foto ' ~ a.seite.original_id ~ (' Seite ' ~ a.seite.nr if (o.seiten or 1) > 1 else '') ~ ' ab' ~ (' – ' ~ o.heft.fach.name ~ ', ' ~ o.heft.name if o.heft else '') ~ st ~ (', zusammen mit seinen anderen Teilen' if a.teile|length > 1 else '') ~ (aktion == 'vergleichen' and ': ein neues Foto zu einer vorhandenen Abschrift – vergleichen und den Eintrag ergänzen' or '') ~ '. Danach prüfen und als Entwurf speichern.')|urlencode }}">In Claude</a>
+    {% endif %}
+    <a class="knopf klein{% if ki_erlaubt %} leise-knopf{% endif %}" href="{{ ziel }}">{{ "Andere KI" if aktion == "abschreiben" else "vergleichen" }}</a>
+  </span>
+  {% elif aktion == "zuordnen" and ki_erlaubt %}
+  {# not yet assigned: Claude assigns it itself and transcribes it (27.11.2026) #}
+  <span class="aktionen">
+    <a class="knopf klein" target="_blank" rel="noopener noreferrer"
+       href="https://claude.ai/new?q={{ ('Ordne in Heftpilot (Klasse ' ~ klasse.name ~ ') das Foto ' ~ a.seite.original_id ~ (' Seite ' ~ a.seite.nr if (o.seiten or 1) > 1 else '') ~ (' – ' ~ o.heft.fach.name ~ ', ' ~ o.heft.name if o.heft else '') ~ ' zu (Datum bzw. Seitenzahl steht auf dem Foto) und schreib es dann ab. Danach prüfen und als Entwurf speichern.')|urlencode }}">In Claude</a>
+    <a class="knopf klein leise-knopf" href="{{ ziel }}">zuordnen</a>
+  </span>
+  {% elif aktion %}<a class="knopf klein" href="{{ ziel }}">{{ aktion }}</a>{% endif %}
+</div>
+{% endmacro %}
+
+{% if nach_stand.zuordnen %}
+<h2>1. Zuordnen ({{ nach_stand.zuordnen|length }})</h2>
+<p class="leise">Noch ohne Seitenzahl bzw. Datum. Alle Fotos eines Hefts auf einmal:
+  {% for hid, teil in nach_stand.zuordnen|groupby("seite.original.heft_id") if hid %}{% set h = teil[0].seite.original.heft %}<a href="{{ pfad }}/konto/scans/hefte/{{ hid }}/zuordnen">{{ h.fach.name }} – {{ h.name }} ({{ teil|length }})</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+<div class="kasten">
+  {% for a in nach_stand.zuordnen %}{{ zeile(a, "zuordnen", pfad ~ "/konto/scans/" ~ a.seite.original_id ~ "?zurueck=abschreiben") }}{% endfor %}
+</div>
+{% endif %}
+
+{% set sammel = [] %}{% for hid, teil in (nach_stand.abschreiben + nach_stand.vergleichen)|groupby("seite.original.heft_id") if hid and teil|length > 1 %}{% set _ = sammel.append(teil) %}{% endfor %}
+{% if sammel %}
+<div class="kasten">
+  <p><b>Mehrere Seiten neu?</b> Alle offenen Stellen eines Hefts mit einem Prompt abschreiben –
+    die angefangene Seite ergänzen und die nächste neu, in einem Durchgang:</p>
+  {% for teil in sammel %}{% set h = teil[0].seite.original.heft %}
+  <a class="knopf" href="{{ pfad }}/konto/bearbeiten/heft/?klasse={{ klasse.ordner }}&amp;heft={{ h.id }}">{{ h.fach.name }} – {{ h.name }}: alle {{ teil|length }} auf einmal</a>{% endfor %}
+</div>
+{% endif %}
+
+{% if nach_stand.abschreiben %}
+<h2>2. Abschreiben ({{ nach_stand.abschreiben|length }})</h2>
+<p class="leise">Mehrere Seiten sind ein Eintrag? Auf den Namen des Hefts klicken, dort
+  anhaken und „zusammen abschreiben“.</p>
+<div class="kasten">
+  {% for a in nach_stand.abschreiben %}{{ zeile(a, "abschreiben", pfad ~ "/konto/bearbeiten/?klasse=" ~ klasse.ordner ~ "&scan=" ~ a.seite.original_id ~ "&seite=" ~ a.seite.nr) }}{% endfor %}
+</div>
+{% endif %}
+
+{% if nach_stand.vergleichen %}
+<h2>Neuer Stand einer abgeschriebenen Stelle ({{ nach_stand.vergleichen|length }})</h2>
+<p class="leise">Zu dieser Stelle gibt es schon eine Abschrift, aber sie kennt nicht alle Fotos –
+  etwa weil der Eintrag auf einem zweiten Foto weitergeht oder die Seite noch einmal
+  fotografiert wurde. Bitte vergleichen und, wenn nötig, ergänzen.</p>
+<div class="kasten">
+  {% for a in nach_stand.vergleichen %}{{ zeile(a, "vergleichen", pfad ~ "/konto/bearbeiten/?klasse=" ~ klasse.ordner ~ "&scan=" ~ a.seite.original_id ~ "&seite=" ~ a.seite.nr) }}
+  <form method="post" action="{{ pfad }}/konto/scans/stimmt-so" class="inline stimmt-so">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="seite" value="{{ a.seite.id }}">
+    <input type="hidden" name="zurueck" value="abschreiben">
+    <button type="submit" class="klein">stimmt so – Foto zur Abschrift nehmen</button>
+  </form>{% endfor %}
+</div>
+{% endif %}
+
+{% if nach_stand.freigeben %}
+<h2>3. Wartet auf Freigabe ({{ nach_stand.freigeben|length }})</h2>
+<div class="kasten">
+  {% for a in nach_stand.freigeben %}{{ zeile(a, "prüfen", pfad ~ "/konto/entwuerfe/" ~ a.entwurf.id) }}{% endfor %}
+</div>
+{% endif %}
+
+{% if nach_stand.ausgelassen %}
+<details class="bereich">
+  <summary><span class="name">Nicht abzuschreiben</span>
+    <span class="marken"><span class="etikett">{{ nach_stand.ausgelassen|length }}</span></span></summary>
+  <p class="leise">Als „nicht abschreiben“ gekennzeichnet (z. B. Stundenablauf). Rückgängig auf
+    der Seite des Scans.</p>
+  {% for a in nach_stand.ausgelassen %}{{ zeile(a, "ansehen", pfad ~ "/konto/scans/" ~ a.seite.original_id ~ "?zurueck=abschreiben") }}{% endfor %}
+</details>
+{% endif %}
+
+{% if nach_stand.erledigt %}
+<details class="bereich">
+  <summary><span class="name">Erledigt</span>
+    <span class="marken"><span class="etikett">{{ nach_stand.erledigt|length }} Seite{% if nach_stand.erledigt|length != 1 %}n{% endif %}</span></span></summary>
+  {% for a in nach_stand.erledigt[:50] %}{% set fertig = a.abschrift and a.abschrift.status == "freigegeben" %}{{ zeile(a, "lesen" if fertig else "", pfad ~ "/konto/lesen/" ~ klasse.ordner ~ "/" ~ a.abschrift.schluessel if fertig else "") }}{% endfor %}
+</details>
+{% endif %}
+{% endblock %}

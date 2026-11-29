@@ -1,0 +1,134 @@
+{% extends "basis.html" %}
+{% block titel %}Hefte – Klasse {{ klasse.name }}{% if demo %} (Demo){% endif %}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }}</p>{% endblock %}
+{% block inhalt %}
+
+{# the main ways are in the row on top (navigation.py); here what belongs to the books #}
+{% if moderator %}<nav class="wege">
+  <a href="{{ pfad }}/konto/scans/hervorheben?klasse={{ klasse.ordner }}">Wochenplan und Tests</a>
+  <a href="{{ pfad }}/konto/scans/dopplungen?klasse={{ klasse.ordner }}">Dopplungen</a>
+  <a href="{{ pfad }}/konto/videos/?klasse={{ klasse.ordner }}">Videos und Medien</a>
+  <a href="{{ pfad }}/konto/entwuerfe/papierkorb?klasse={{ klasse.ordner }}">Papierkorb</a>
+</nav>{% endif %}
+
+{% macro neues_heft(fach_id=None, offen=False) %}
+<details class="bereich"{% if offen %} open{% endif %}>
+  <summary><span class="name">＋ Neues Heft{% if fach_id %} in {{ fach_id.name }}{% else %} anlegen{% endif %}</span></summary>
+  <form method="post" action="{{ pfad }}/konto/scans/hefte{% if fach_id %}#fach-{{ fach_id.id }}{% endif %}" class="kasten schmal">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+    {% if fach_id %}
+    <input type="hidden" name="fach" value="{{ fach_id.id }}">
+    {% else %}
+    <label for="fach">Fach</label>
+    <select id="fach" name="fach" required>
+      {% for f in ohne_heft %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}
+      {% for f in faecher %}<option value="{{ f.fach.id }}">{{ f.fach.name }} (weiteres Heft)</option>{% endfor %}
+    </select>
+    {% endif %}
+    {% set sfx = fach_id.id if fach_id else "alle" %}
+    <label for="name-{{ sfx }}">Name</label>
+    <input id="name-{{ sfx }}" type="text" name="name" maxlength="60" required
+           placeholder="z. B. Vokabelheft, Schulheft, Arbeitsheft">
+    <label for="ordnung-{{ sfx }}">Seiten ordnen nach</label>
+    <select id="ordnung-{{ sfx }}" name="ordnung" required>
+      <option value="" selected disabled>– bitte wählen –</option>
+      <option value="datum">Datum (Schulheft, Hefter, Arbeitsblätter)</option>
+      <option value="seite">Seitenzahl (Vokabelheft, Arbeitsheft mit Seitenzahlen)</option>
+    </select>
+    <button type="submit">Heft anlegen</button>
+  </form>
+</details>
+{% endmacro %}
+
+{% if moderator %}{{ neues_heft(None, not faecher) }}{% endif %}
+
+{% for f in faecher %}
+{% set zaehler = namespace(offen=0) %}{% for e in f.hefte %}{% set zaehler.offen = zaehler.offen + offen.get(e.heft.id, 0) %}{% endfor %}{% set n_offen = zaehler.offen %}
+<details class="bereich fach" id="fach-{{ f.fach.id }}"{% if faecher|length == 1 or offen_fach == f.fach.id %} open{% endif %}>
+  <summary><span class="name">{{ f.fach.name }}</span>
+    <span class="marken"><span class="etikett">{{ f.hefte|length }} Heft{% if f.hefte|length != 1 %}e{% endif %}</span>{% if moderator and n_offen %}<span class="etikett wichtig">{{ n_offen }} offen</span>{% endif %}</span></summary>
+<div class="kasten">
+  {% for e in f.hefte %}{% set h = e.heft %}
+  <div class="zeile" id="heft-{{ h.id }}">
+    <span><b>{{ h.name }}</b>{% if h.abgeschlossen %} <span class="etikett">abgeschlossen</span>{% endif %}
+      {% if moderator and offen.get(h.id) %}<span class="etikett wichtig">{{ offen[h.id] }} offen</span>{% endif %}{% if moderator and erledigt.get(h.id) %}<span class="etikett">{{ erledigt[h.id] }} erledigt</span>{% endif %}<br>
+      <span class="leise">nach {{ "Seite" if h.ordnung == "seite" else "Datum" }}
+        · {{ e.scans }} {% if moderator %}Scan{% if e.scans != 1 %}s{% endif %}{% else %}eigene{% if e.scans == 1 %}r{% endif %} Scan{% if e.scans != 1 %}s{% endif %}{% endif %}{% if e.seiten != e.scans %} ({{ e.seiten }} Seiten){% endif %}
+        {% if e.letzte %}· zuletzt {{ stelle_text(e.letzte) }}{% endif %}</span></span>
+    <span class="aktionen">
+      {% if moderator and e.scans %}<a href="{{ pfad }}/konto/scans/hefte/{{ h.id }}"><b>Seiten und Stand</b></a>
+      {% elif e.scans %}<a href="{{ pfad }}/konto/scans/?klasse={{ klasse.ordner }}&amp;heft={{ h.id }}">Scans ansehen</a>{% endif %}
+      {% if not h.abgeschlossen %}<a href="{{ pfad }}/konto/scans/?klasse={{ klasse.ordner }}&amp;heft={{ h.id }}#heft-{{ h.id }}">hierher hochladen</a>{% endif %}
+    </span>
+    {% if moderator %}
+    <details class="umbenennen">
+      <summary>✎ bearbeiten</summary>
+      <form method="post" action="{{ pfad }}/konto/scans/hefte#heft-{{ h.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+        <input type="hidden" name="aktion" value="umbenennen">
+        <input type="hidden" name="heft" value="{{ h.id }}">
+        <label for="name-{{ h.id }}">Neuer Name</label>
+        <input id="name-{{ h.id }}" type="text" name="name" value="{{ h.name }}" maxlength="60" required>
+        <button type="submit" class="leise">Namen speichern</button>
+      </form>
+      {% if not h.abgeschlossen %}
+      <form method="post" action="{{ pfad }}/konto/scans/hefte#heft-{{ h.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+        <input type="hidden" name="aktion" value="ordnung">
+        <input type="hidden" name="heft" value="{{ h.id }}">
+        <input type="hidden" name="ordnung" value="{{ 'datum' if h.ordnung == 'seite' else 'seite' }}">
+        {% if h.id in mit_stellen %}
+        <label class="haken"><input type="checkbox" name="zuruecksetzen" value="ja" required>
+          <span>Zuordnungen fallen weg.</span></label>
+        <details class="mehr"><summary>Mehr dazu</summary>
+          <p>Die Seitenzahlen bzw. Daten der Fotos werden danach neu eingetragen. Die
+            Abschriften bleiben.</p></details>
+        {% endif %}
+        <button type="submit" class="leise">nach {{ "Datum" if h.ordnung == "seite" else "Seite" }} ordnen</button>
+      </form>
+      {% endif %}
+      {% if not h.abgeschlossen %}
+      <form method="post" action="{{ pfad }}/konto/scans/hefte#heft-{{ h.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+        <input type="hidden" name="aktion" value="abschliessen">
+        <input type="hidden" name="heft" value="{{ h.id }}">
+        <button type="submit" class="leise">voll – abschließen</button>
+      </form>
+      {% endif %}
+      {% if e.leer %}
+      <form method="post" action="{{ pfad }}/konto/scans/hefte#heft-{{ h.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+        <input type="hidden" name="aktion" value="loeschen">
+        <input type="hidden" name="heft" value="{{ h.id }}">
+        <button type="submit" class="gefahr">leeres Heft löschen</button>
+      </form>
+      {% else %}
+      <p class="leise">Löschen geht nur leer – Scans vorher auf ihrer Seite in ein anderes Heft
+        verschieben oder löschen.</p>
+      {% endif %}
+    </details>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% if moderator %}{{ neues_heft(f.fach) }}{% endif %}
+</div>
+</details>
+{% else %}
+<div class="kasten">Noch keine Hefte. {% if moderator %}Oben ein Heft anlegen – oder einfach
+  hochladen: beim ersten Hochladen in einem Fach entsteht eins.{% else %}Beim ersten Hochladen in
+  einem Fach entsteht eins.{% endif %}</div>
+{% endfor %}
+
+{% if moderator %}
+<p class="leise">Gibt es in einem Fach mehrere Hefte (z. B. Vokabelheft und Schulheft), am besten
+  eindeutig benennen – so wählen alle beim Hochladen das richtige. Ordnung: Vokabelhefte nach
+  Seitenzahl, Schulhefte und Hefter nach Datum; ändern lässt sie sich, solange noch keine Seite
+  zugeordnet ist.</p>
+{% endif %}
+{% endblock %}

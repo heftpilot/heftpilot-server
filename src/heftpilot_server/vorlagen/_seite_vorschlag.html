@@ -1,0 +1,8 @@
+{# optional page number when uploading (27.11.2026), for notebooks by page
+   number – like „Aus der Stunde am …“; a moderator's single photo is
+   assigned at once, otherwise it is a suggestion. [feld_id] unique. #}
+<label for="{{ feld_id }}">Seitenzahl im Heft <span class="leise">(freiwillig)</span></label>
+<input id="{{ feld_id }}" type="number" name="seite_vorschlag" min="1" max="999"
+       inputmode="numeric" class="kurz">
+<p class="leise">Steht oben auf der Seite, z. B. im Vokabelheft. Bei Fotos mehrerer Seiten
+  die erste.</p>

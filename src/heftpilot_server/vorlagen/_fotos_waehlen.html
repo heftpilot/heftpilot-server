@@ -1,0 +1,22 @@
+{# Choosing the files of an upload (S1 26.11.2026, buttons 27.11.2026): two
+   big buttons – „Fotos oder PDF auswählen“ first (the usual case: the photo
+   is on the device already), „Foto aufnehmen“ beside it (phones only; on a
+   computer it would only open the file dialog). The file fields sit behind
+   the buttons (label for=); after choosing, a line says what is chosen and
+   the upload button stands out (konto.KLAPPEN_JS). Without script the plain
+   fields stay visible. Both fields are called „dateien“; the server says so
+   when nothing was chosen. Parameters: feld_id, titel (optional). #}
+<div class="fotos-waehlen">
+  {% if titel %}<p class="titel"><b>{{ titel }}</b></p>{% endif %}
+  <div class="datei-knoepfe">
+    <label class="datei-knopf" for="{{ feld_id }}">📁 Fotos oder PDF auswählen</label>
+    <input id="{{ feld_id }}" class="auswahl" type="file" name="dateien" multiple
+           accept="image/jpeg,image/png,image/webp,application/pdf">
+    <label class="datei-knopf kamera-knopf" for="{{ feld_id }}-kamera">📷 Foto aufnehmen</label>
+    <input id="{{ feld_id }}-kamera" class="kamera" type="file" name="dateien" accept="image/*"
+           capture="environment">
+  </div>
+  <p class="fotos-stand" hidden></p>
+  <p class="leise">JPG, PNG, WebP oder PDF, mehrere auf einmal.<span class="kamera-knopf-text"> Mit der
+    Kamera Seite für Seite – nach jedem Foto noch einmal „Foto aufnehmen“.</span></p>
+</div>

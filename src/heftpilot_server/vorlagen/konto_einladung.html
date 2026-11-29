@@ -1,0 +1,69 @@
+{% extends "basis.html" %}
+{% block titel %}Einladung in die Klasse {{ klasse.name }}{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }}</p>{% endblock %}
+{% block inhalt %}
+<div class="kasten">
+  <p><b>{{ von }}</b> lädt {{ a("dich", "Sie") }} als <b>{{ rolle }}</b> in die Klasse ein.</p>
+  <p>Heftpilot sammelt die Hefteinträge der Klasse als Abschriften – zum Nachlesen im Browser
+    und zum Üben in der App. Eltern können Fotos von Heftseiten hochladen; Moderatoren schreiben
+    sie ab und geben sie frei.</p>
+</div>
+
+{% if e.rolle == "lehrkraft" %}
+<h2>{{ a("Bevor du beitrittst", "Bevor Sie beitreten") }}: Bedingungen für Lehrkräfte</h2>
+<div class="kasten">
+  <p>{% if faecher %}Fächer: <b>{{ faecher }}</b> im Schuljahr {{ klasse.schuljahr }}.{% endif %}
+    {% if e.klassenleitung %}Dazu die <b>Klassenleitung</b>: {{ a("du liest", "Sie lesen") }} alle Fächer der Klasse.{% endif %}</p>
+  <ul>
+    <li>Heftpilot ist eine Initiative von Eltern, keine Einrichtung der Schule. {{ a("Du nimmst", "Sie nehmen") }}
+      <b>privat</b> teil, nicht im Auftrag der Schule.</li>
+    <li>{{ a("Du siehst", "Sie sehen") }} die Abschriften{% if faecher %} und die Fotos der Hefte {{ a("deiner", "Ihrer") }} Fächer. Die Fotos
+      dienen <b>nur dem Abgleich mit der Abschrift</b> – keine Bewertung einzelner Kinder, keine
+      Weitergabe, nichts davon in den Unterricht{% endif %}. {{ a("Du kannst", "Sie können") }} auch selbst Heftseiten
+      oder Tafelbilder {{ a("deiner", "Ihrer") }} Fächer hochladen; die Moderatoren sehen dann, von wem sie sind.</li>
+    <li>{{ a("Mit deiner Freigabe bestätigst du, dass die Abschrift zu deinem Unterricht passt",
+            "Mit Ihrer Freigabe bestätigen Sie, dass die Abschrift zu Ihrem Unterricht passt") }} und in der
+      Klasse geteilt werden darf. {{ a("Eigenes Material stellst du nur ein, wenn du die Rechte daran hast.",
+                                       "Eigenes Material stellen Sie nur ein, wenn Sie die Rechte daran haben.") }}</li>
+    <li>Werte einzelner Kinder gibt es in Heftpilot nicht; Lernstände bleiben auf den Handys der
+      Familien.</li>
+    <li>Gespeichert werden {{ a("dein Name", "Ihr Name") }} ({{ e.anzeigename }}), {{ a("deine", "Ihre") }} Mailadresse ({{ e.email }}) und
+      {{ a("deine", "Ihre") }} Fächer. Die Moderatoren der Klasse sehen Name, Mailadresse und Fächer.</li>
+    <li>Austreten oder das Konto löschen {{ a("kannst du", "können Sie") }} jederzeit unter „Mein Konto“.</li>
+  </ul>
+  <p class="leise">Alles Weitere: <a href="{{ datenschutz }}" rel="noopener noreferrer">Datenschutz</a>
+    · <a href="{{ impressum }}" rel="noopener noreferrer">Impressum</a></p>
+</div>
+{% else %}
+<h2>{{ a("Bevor du beitrittst", "Bevor Sie beitreten") }}: Datenschutz</h2>
+<div class="kasten">
+  <ul>
+    <li>Heftpilot ist eine Initiative von Eltern, keine Einrichtung der Schule.</li>
+    <li>Gespeichert werden {{ a("dein Name", "Ihr Name") }} ({{ e.anzeigename }}), {{ a("deine", "Ihre") }} Mailadresse
+      ({{ e.email }}) und {{ a("deine", "Ihre") }} Rolle in der Klasse – für die Anmeldung und, wenn {{ a("du willst", "Sie wollen") }}, für
+      Mails zu neuen Inhalten.</li>
+    <li>Die Moderatoren der Klasse sehen Name und Mailadresse der Mitglieder.</li>
+    <li>{{ a("Dein", "Ihr") }} Kind bekommt kein Konto; was es in der App übt, bleibt auf dem Handy.</li>
+    <li>Fotos von Heftseiten sehen nur die Moderatoren der Klasse und wer sie hochgeladen hat;
+      in die App kommen sie nie.</li>
+    <li>Austreten oder das Konto löschen {{ a("kannst du", "können Sie") }} jederzeit unter „Mein Konto“ (unten auf der
+      Übersicht).</li>
+  </ul>
+  <p class="leise">Alles Weitere: <a href="{{ datenschutz }}" rel="noopener noreferrer">Datenschutz</a>
+    · <a href="{{ impressum }}" rel="noopener noreferrer">Impressum</a></p>
+</div>
+{% endif %}
+
+<form method="post" action="{{ pfad }}/konto/einladung/{{ token }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p><label><input type="checkbox" name="zusage" value="ja" required>
+    {% if e.rolle == "lehrkraft" %}Ich nehme privat teil und halte mich an diese Bedingungen.
+    {% elif e.rolle == "schueler" %}Ich bin mindestens 16 Jahre alt und nehme für mich teil.
+    {% else %}Ich nehme für mich und mein Kind teil und bin für das Kind sorgeberechtigt.
+    {% endif %}</label></p>
+  <button type="submit">Beitreten</button>
+</form>
+<p class="leise">{{ a("Möchtest du nicht beitreten, schließe diese Seite einfach. Deine Adresse wird",
+                      "Möchten Sie nicht beitreten, schließen Sie diese Seite einfach. Ihre Adresse wird") }}
+  nach Ablauf der Einladung gelöscht.</p>
+{% endblock %}

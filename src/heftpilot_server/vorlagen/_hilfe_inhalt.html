@@ -1,0 +1,154 @@
+{# How a transcription is built – on its own page (/konto/hilfe) and folded
+   in the editor (27.11.2026: a link there left the form, in the app's web
+   view the text was gone). [hilfe_praefix] keeps the anchors unique. #}
+{% set hp = hilfe_praefix|default("") %}
+<div class="kasten text">
+<p>Jede Abschrift ist eine Textdatei in <b>Markdown</b>: oben der <b>Kopf</b> zwischen zwei
+  Zeilen <code>---</code>, darunter der <b>Text</b> des Hefteintrags und am Ende die
+  <b>Karten</b> zum Üben. Der Editor füllt den Kopf aus der Heftstelle vor; „Prüfen und
+  Vorschau“ sagt auf Deutsch, was noch fehlt.</p>
+<p>Inhalt: <a href="#{{ hp }}kopf">Kopf</a> · <a href="#{{ hp }}text">Text</a> ·
+  <a href="#{{ hp }}vokabeln">Vokabelseite</a> · <a href="#{{ hp }}karten">Karten</a> ·
+  <a href="#{{ hp }}abfragen">Abfragen in der App</a> · <a href="#{{ hp }}medien">Bilder, Ton, Video</a> ·
+  <a href="#{{ hp }}regeln">Regeln</a></p>
+</div>
+
+<h2 id="{{ hp }}kopf">Kopf</h2>
+<div class="kasten text">
+<pre><code>---
+fach: englisch
+art: eintrag
+schuljahr: 2026/27
+jahrgang: 5
+klasse: 5c
+heft: 2
+datum: 2026-09-29
+quelle: heft
+themanummer: 1
+thema: Unit 1
+titel: Besitz im Englischen – 's oder of
+---</code></pre>
+<table>
+  <tr><th>Feld</th><th>Bedeutung</th></tr>
+  <tr><td><code>fach</code></td><td>Fachordner, klein: deutsch, mathe, englisch, geographie, biologie, natur-und-technik, musik, kunst, werken …</td></tr>
+  <tr><td><code>art</code></td><td><code>eintrag</code> (Hefteintrag mit Text und Karten) oder <code>vokabeln</code> (Vokabelseite als Tabelle)</td></tr>
+  <tr><td><code>schuljahr</code>, <code>jahrgang</code>, <code>klasse</code></td><td>kommen aus der Klasse – nicht ändern</td></tr>
+  <tr><td><code>heft</code></td><td>Nummer des Hefts im Fach (ohne Angabe Heft 1) – setzt der Server aus den Fotos</td></tr>
+  <tr><td><code>heftseite</code></td><td>Seitenzahl (Vokabelheft, Arbeitsheft)</td></tr>
+  <tr><td><code>datum</code></td><td>Datum des Eintrags im Heft, <code>JJJJ-MM-TT</code></td></tr>
+  <tr><td><code>quelle</code></td><td><code>heft</code>, <code>tafel</code> oder <code>arbeitsblatt</code> (Lernstoff eines Blatts in eigenen Worten)</td></tr>
+  <tr><td><code>themanummer</code>, <code>thema</code></td><td>Abschnitt im Heft wie ein Kapitel im Buch („1“ / „Unit 1“, „I.5“ / „Römische Zahlzeichen“); beides freiwillig, die Nummer nur mit Thema. Bestimmt die Gliederung in der App.</td></tr>
+  <tr><td><code>titel</code></td><td>Überschrift des Eintrags – nicht „Titel“ stehen lassen</td></tr>
+</table>
+<p class="leise">Andere Felder lehnt die Prüfung ab (damit keine Namen oder Noten in den Kopf
+  geraten).</p>
+</div>
+
+<h2 id="{{ hp }}text">Text</h2>
+<div class="kasten text">
+<p>Was im Heft steht, in richtiger Rechtschreibung. Ein paar Zeichen genügen:</p>
+<pre><code># Überschrift des Eintrags
+## Zwischenüberschrift
+
+Ein Absatz. **fett** und *kursiv*.
+
+- Aufzählung
+  - eingerückt darunter
+
+| Spalte 1 | Spalte 2 |
+|---|---|
+| Inhalt | Inhalt |</code></pre>
+<p>Ergänzungen, die nicht im Heft stehen, kommen in einen eigenen Abschnitt
+  <code>## Ergänzung (nicht aus dem Heft)</code>. Unsicheres markieren:
+  <i>offen – bitte im Heft prüfen</i>.</p>
+</div>
+
+<h2 id="{{ hp }}vokabeln">Vokabelseite</h2>
+<div class="kasten text">
+<p>Bei <code>art: vokabeln</code> ist der Inhalt eine Tabelle, eine Zeile je Wort:</p>
+<pre><code># Begrüßung, Vorlieben, Farben
+
+| Englisch | Deutsch | Hinweis |
+|---|---|---|
+| hello | hallo |  |
+| you | du | eine Person |
+| you | ihr | mehrere Personen |</code></pre>
+<p>Hat ein Wort mehrere Bedeutungen, gehört ein kurzes Unterscheidungswort in die Spalte
+  <b>Hinweis</b> – die App zeigt es an der Frage („du (eine Person)“). Vokabeln brauchen keine
+  Karten: Jede Zeile ist eine Karte.</p>
+</div>
+
+<h2 id="{{ hp }}karten">Karten</h2>
+<div class="kasten text">
+<p>Am Ende eines Eintrags unter <code>## Karten</code>, eine Karte je Frage:</p>
+<pre><code>## Karten
+
+- F: Wie zeigt man im Englischen Besitz bei einer Person an?
+  id: besitz-person
+  A: Name + 's
+  X: Name + of | of + Name
+- F: Wofür steht die Abkürzung SW?
+  id: abkuerzung-sw
+  A: [Südwesten]
+- F: Was zeigt eine Karte?
+  id: was-zeigt-eine-karte
+  A: Eine verkleinerte Abbildung der Wirklichkeit,
+      mit Farben und Kartenzeichen.</code></pre>
+<table>
+  <tr><th>Zeile</th><th>Bedeutung</th></tr>
+  <tr><td><code>F:</code></td><td>die Frage – eine Sache je Karte</td></tr>
+  <tr><td><code>id:</code></td><td>fester Name der Karte (klein, mit Bindestrich, in der Datei nur einmal). Er bleibt für immer, damit der Lernstand erhalten bleibt, wenn später ein Tippfehler korrigiert wird. Fehlt er, trägt „Prüfen“ einen ein.</td></tr>
+  <tr><td><code>A:</code></td><td>die Antwort; Folgezeilen mit vier Leerzeichen einrücken. Ab etwa sechs Zeilen besser aufteilen.</td></tr>
+  <tr><td><code>[Wort]</code></td><td>in der Antwort: wird bei „Lücke“ zum Eintippen (mindestens zwei Zeichen); sonst erscheint es ohne Klammern</td></tr>
+  <tr><td><code>X:</code></td><td>eigene falsche Antworten für „Auswahl“, getrennt mit <code>|</code> – wenn eine bestimmte Verwechslung geübt werden soll</td></tr>
+  <tr><td><code>R:</code></td><td>statt <code>A:</code>, wenn es <b>mehrere richtige Antworten</b> gibt (Multiple Choice): alle richtigen, getrennt mit <code>|</code>, dazu <code>X:</code> mit falschen – z. B. <code>R: Mund | Magen | Dünndarm</code> und <code>X: Lunge | Herz</code></td></tr>
+</table>
+</div>
+
+<h2 id="{{ hp }}abfragen">Abfragen in der App</h2>
+<div class="kasten text">
+<p>Aus denselben Karten macht die App verschiedene Übungen. <b>Lernen</b> beurteilt das Kind
+  selbst; <b>Abfragen</b> prüft die App und sie zählen für den Stempel.</p>
+<ul>
+  <li><b>Karteikarten</b> (Lernen): Frage sehen, umdrehen, selbst einschätzen, ob man es
+    wusste. <span class="leise">Alle Karten und Vokabeln.</span></li>
+  <li><b>Auswahl</b>: die richtige Antwort aus drei antippen; beginnt die Antwort mit „Ja“
+    oder „Nein“, ist es eine Ja/Nein-Frage. Die zwei falschen nimmt die App aus
+    <code>X:</code>, sonst aus Antworten anderer Karten derselben Liste (ähnlich lang).
+    <span class="leise">Karten im Sachfach, wenn es genug andere Antworten gibt – nicht bei
+    Vokabeln.</span> Karten mit <code>R:</code> kreuzt das Kind an; richtig nur, wenn alle
+    richtigen und keine falsche angekreuzt sind <span class="leise">(ab der nächsten
+    App-Version; ältere zeigen sie als normale Karte)</span>.</li>
+  <li><b>Lücke</b>: die Wörter in <code>[eckigen Klammern]</code> eintippen; kleine
+    Tippfehler gelten, die App zeigt dann die richtige Schreibweise.
+    <span class="leise">Karten mit <code>[…]</code> in der Antwort.</span></li>
+  <li><b>Schreiben</b>: die ganze Antwort eintippen, bei Vokabeln das Wort.
+    <span class="leise">Vokabeln und Listen, in denen keine Antwort lang ist (über 60 Zeichen
+    oder mehrzeilig).</span></li>
+</ul>
+<p>Tipp: kurze, eindeutige Antworten geben die besten Abfragen. Eine lange Antwort lieber in
+  zwei Karten aufteilen – sonst bietet die App für die ganze Liste kein „Schreiben“ an.</p>
+</div>
+
+<h2 id="{{ hp }}medien">Bilder, Ton, Video</h2>
+<div class="kasten text">
+<p>Zeilen mit <code>B:</code> (Bild), <code>T:</code> (Ton) oder <code>V:</code> (Video) vor
+  <code>A:</code> gehören zur Vorderseite. Jede Zeile braucht eine Quelle mit freier Lizenz
+  (CC0, CC BY, CC BY-SA) oder „selbst gemacht“:</p>
+<pre><code>- F: Schräg- oder Senkrechtluftbild?
+  B: medien/luftbild.jpg "Quelle: Name, Wikimedia Commons, CC BY-SA 4.0"
+  A: Ein Schrägluftbild.</code></pre>
+<p class="leise">Bilder hochladen geht im Browser noch nicht – dafür bitte beim Betreiber melden.</p>
+</div>
+
+<h2 id="{{ hp }}regeln">Regeln</h2>
+<div class="kasten text">
+<ul>
+  <li><b>Keine persönlichen Daten:</b> keine Namen von Kindern oder Lehrkräften, keine Noten,
+    keine Anmerkungen der Lehrkraft.</li>
+  <li><b>Kein Verlagsmaterial wörtlich:</b> Schulbuch, Arbeitsheft und Kopiervorlagen nicht
+    abschreiben; den Lernstoff eines Arbeitsblatts in eigenen Worten schon
+    (<code>quelle: arbeitsblatt</code>).</li>
+  <li><b>Was im Heft steht</b> – keine Fehler eines Kindes übernehmen, nichts dazuerfinden.</li>
+</ul>
+</div>

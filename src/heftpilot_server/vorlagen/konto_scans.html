@@ -1,0 +1,185 @@
+{% extends "basis.html" %}
+{% block titel %}Scannen – Klasse {{ klasse.name }}{% if demo %} (Demo){% endif %}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }}</p>{% endblock %}
+{% block inhalt %}
+{% with schritt = 1 %}{% include "_schritte.html" %}{% endwith %}
+{% if klassen|length > 1 %}
+<div class="kasten">{{ a("Du bist", "Sie sind") }} in mehreren Klassen. Diese Seite gilt für:
+  <ul>{% for k, k_demo in klassen %}<li>{% if k.id == klasse.id %}<b>{{ k|klassenname }}</b>{% else %}<a href="{{ pfad }}/konto/scans/?klasse={{ k.ordner }}">{{ k|klassenname }}</a>{% endif %}</li>{% endfor %}</ul></div>
+{% endif %}
+{% if demo %}
+<div class="kasten meldung hinweis"><b>Das ist die Demo-Klasse</b> zum Ausprobieren. Echte
+  Heftseiten gehören in die Klasse {{ a("deines", "Ihres") }} Kindes.</div>
+{% endif %}
+
+
+{% if hochgeladen %}
+<div class="kasten meldung hinweis">
+  {% if moderator %}<b>Nächster Schritt:</b> die Seiten abschreiben.
+  <a class="knopf" href="{{ pfad }}/konto/scans/abschreiben?klasse={{ klasse.ordner }}">Zum Abschreiben{% if zu_tun %} ({{ zu_tun }} offen){% endif %}</a>
+  {% else %}Danke! <b>Als Nächstes</b> schreiben die Moderatoren der Klasse die Seiten ab und
+  geben sie frei – danach sind sie in der App und auf der Leseseite. Wie weit jedes Foto ist,
+  steht unten bei <a href="#meine-fotos">Meine Fotos</a>.{% endif %}
+</div>
+{% endif %}
+{% if luecken %}
+<div class="kasten meldung hinweis"><b>Laut Stundenplan noch ohne Foto</b> (letzte und diese Woche):
+  <ul>{% for z in luecken %}<li>{{ z }}</li>{% endfor %}</ul>
+  <a href="{{ pfad }}/konto/heftdienst/?klasse={{ klasse.ordner }}">Heftcrew ›</a></div>
+{% endif %}
+
+{% if alle_hefte_auswahl %}
+{# on top, open (review of the interface, 27.11.2026): the upload parents
+   come for – the notebook last used chosen already; the cards below stay
+   for where each notebook goes on #}
+<details class="bereich" id="schnell-hochladen" open>
+  <summary><span class="name">📷 Heftseite hochladen</span></summary>
+  <form class="schmal" method="post" action="{{ pfad }}/konto/scans/" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+    <label for="heft-oben">Heft</label>
+    <select id="heft-oben" name="heft" required>
+      <option value=""{% if not vorbelegt %} selected{% endif %} disabled>– bitte wählen –</option>
+      {% for fach, liste in alle_hefte_auswahl %}<optgroup label="{{ fach }}">{% for wert, name in liste %}
+      <option value="{{ wert }}" data-ordnung="{{ ordnungen.get(wert, '') }}"{% if wert == vorbelegt %} selected{% endif %}>{{ fach }} – {{ name }}</option>
+      {% endfor %}</optgroup>{% endfor %}
+    </select>
+    <p class="leise">{% if "unklar:" in alle_hefte_auswahl|string %}Unklar, welches Heft? „Heft
+      weiß ich nicht“ wählen – ein Moderator ordnet die Fotos zu. {% endif %}{% if moderator %}Heft fehlt oder heißt nicht eindeutig?{% else %}Welches Heft ist welches?{% endif %}
+      <a href="{{ pfad }}/konto/scans/hefte?klasse={{ klasse.ordner }}">Alle Hefte im Überblick</a>.
+      Bis {{ max_mb }} MB je Datei; Namensfeld und Umschlag bitte
+      nicht mitfotografieren.</p>
+    {% with feld_id = "dateien-oben", titel = None %}{% include "_fotos_waehlen.html" %}{% endwith %}
+    {# only the field the chosen notebook needs (klappen.js, data-ordnung);
+       a new subject or „weiß ich nicht“: both, the server takes the right one #}
+    <div class="fuer-ordnung" data-ordnung="datum">{% set feld_id = "vorschlag-oben" %}{% include "_datum_vorschlag.html" %}</div>
+    <div class="fuer-ordnung" data-ordnung="seite">{% set feld_id = "seite-oben" %}{% include "_seite_vorschlag.html" %}</div>
+    {% include "_zustimmung.html" %}
+    {% if lehrkraefte %}
+    {% set lehr_text = lehrkraefte %}{% include "_fuer_lehrkraft.html" %}
+    {% endif %}
+    <button type="submit">Hochladen</button>
+  </form>
+</details>
+{% endif %}
+
+{# Abschreiben, Hefte etc. are in the row on top (navigation.py); „continue
+   scanning“ is this page: per open notebook where to go on and an upload
+   straight into it, other notebooks folded below #}
+<h2 id="hochladen">Wo es in jedem Heft weitergeht</h2>
+<p class="leise">Je Heft: wo es weitergeht und das Hochladen genau in dieses Heft. JPG, PNG,
+  WebP oder PDF, bis {{ max_mb }} MB je Datei, {{ max_dateien }} auf einmal. Namensfeld und
+  Umschlag bitte nicht mitfotografieren; Standort und andere Kameradaten entfernt Heftpilot.</p>
+{# one folded card per notebook (23.10.2026: all open was too long); the
+   title says where it goes on, opened: the strip and the upload. Open on
+   its own if it is the only one or the address points to it (#heft-…,
+   also after an upload; klappen.js) #}
+{% for w in weiter %}
+{% set n = w.ohne_stelle %}
+{% set was = "Foto" ~ ("s" if n != 1 else "") %}
+<details class="bereich heftkarte" id="heft-{{ w.heft.id }}"{% if weiter|length == 1 %} open{% endif %}>
+  <summary><span class="name">{{ w.heft.fach.name }} – {{ w.heft.name }}</span>
+    <span class="marken">{% if n %}<span class="etikett wichtig">{{ n }} ohne {{ "Seitenzahl" if w.heft.ordnung == "seite" else "Datum" }}</span>{% endif %}{% if w.stelle %}<span class="etikett">{{ w.vorschlag }}</span>{% endif %}</span></summary>
+  {% if w.stelle or not n %}
+  <p><b>{{ w.vorschlag }}</b></p>
+  {% elif moderator %}
+  <p><b>{{ n }} {{ was }} noch ohne {{ "Seitenzahl" if w.heft.ordnung == "seite" else "Datum" }} – erst zuordnen</b></p>
+  {% else %}
+  <p><b>{{ n }} {{ was }} {{ "wartet" if n == 1 else "warten" }} noch auf die Zuordnung durch die Moderatoren.</b></p>
+  {% endif %}
+  {% if n and moderator %}
+  <p><a class="knopf" href="{{ pfad }}/konto/scans/hefte/{{ w.heft.id }}/zuordnen">{{ n }} {{ was }} zuordnen</a></p>
+  {% endif %}
+  {% if w.stelle %}
+  <p class="leise">Zuletzt gescannt: {{ stelle_text(w.stelle) }}, Stand vom
+    {{ w.seite.original.hochgeladen|zeit("%d.%m.%Y", "?") }}
+    {% if w.unten_leer %}· unten sieht die Seite noch leer aus{% endif %}</p>
+  {% if w.verlauf %}
+  {# a strip to swipe through: the newest page first; swiping to the right
+     goes back in the notebook (CSS scroll snap, no script) #}
+  <div class="blaettern" aria-label="Zuletzt gescannte Seiten, nach rechts wischen für ältere">
+    {% for x in w.verlauf %}
+    <figure><a href="{{ pfad }}/konto/scans/seite/{{ x.id }}/gross" title="Antippen zum Vergrößern"><img
+      {% if not loop.first %}loading="lazy" {% endif %}src="{{ pfad }}/konto/scans/seite/{{ x.id }}/bild" alt="{{ stelle_teil_text(x) }}"></a>
+      <figcaption class="leise">{{ stelle_teil_text(x) }}{% if loop.first %} · zuletzt{% endif %}{% if w.verlauf|length > 1 %} · {{ loop.index }}/{{ w.verlauf|length }}{% endif %}</figcaption></figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if w.zeilen %}
+  <p class="leise">Letzte Zeilen der Abschrift:</p>
+  <ul>{% for z in w.zeilen %}<li>{{ z }}</li>{% endfor %}</ul>
+  {% elif not w.abschrift %}
+  <p class="leise">Zu dieser Stelle gibt es noch keine Abschrift.</p>
+  {% endif %}
+  {% endif %}
+  {% if n and w.stelle and not moderator %}
+  <p class="leise">{{ n }} {{ was }} dieses Hefts {{ "wartet" if n == 1 else "warten" }} noch auf die Zuordnung durch die Moderatoren.</p>
+  {% endif %}
+  {% if not w.heft.abgeschlossen %}
+  {# the upload into this notebook; the action's anchor brings the answer
+     back to this card (the messages stay on top, sticky) #}
+  {# in the app's web view no jump to the card: the confirmation on top would
+     be out of sight there (26.11.2026) #}
+  <form class="heft-hochladen" method="post" action="{{ pfad }}/konto/scans/{% if not in_app %}#heft-{{ w.heft.id }}{% endif %}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+    <input type="hidden" name="heft" value="{{ w.heft.id }}">
+    {% with feld_id = "dateien-" ~ w.heft.id, titel = "Für " ~ w.heft.fach.name ~ " – " ~ w.heft.name %}{% include "_fotos_waehlen.html" %}{% endwith %}
+    {% if w.heft.ordnung != "seite" %}{% set feld_id = "vorschlag-" ~ w.heft.id %}{% include "_datum_vorschlag.html" %}
+    {% else %}{% set feld_id = "seite-" ~ w.heft.id %}{% include "_seite_vorschlag.html" %}{% endif %}
+    {% include "_zustimmung.html" %}
+    {% if w.heft.fach_id in lehr_faecher %}
+    {% set lehr_text = w.heft.fach.name %}{% include "_fuer_lehrkraft.html" %}
+    {% endif %}
+    <button type="submit">In {{ w.heft.fach.name }} – {{ w.heft.name }} hochladen</button>
+  </form>
+  {% endif %}
+</details>
+{% else %}
+<p>Noch keine Hefte. Beim ersten Hochladen in einem Fach entsteht „Heft 1“.</p>
+{% endfor %}
+
+{# the upload into a new subject or „Heft weiß ich nicht“ was a block of its
+   own here – the upload on top does it now (27.11.2026) #}
+
+{# „Foto“ for parents, not „Scan“ (27.11.2026) #}
+<h2 id="meine-fotos">{% if moderator %}Fotos der Klasse {{ klasse.name }}{% elif ist_lehrkraft %}Fotos {{ a("deiner", "Ihrer") }} Fächer{% else %}Meine Fotos{% endif %}</h2>
+<p class="leise">Fotos und PDFs, neueste zuerst.</p>
+{% if ist_lehrkraft %}
+<p class="leise">Die eigenen und die, die Eltern für {{ a("deine", "Ihre") }} Fächer hochgeladen haben – nur zum
+  Abgleich mit der Abschrift. Wer sie hochgeladen hat, steht hier bewusst nicht; Eltern können
+  einzelne Fotos ausblenden.</p>
+{% endif %}
+{% if hefte %}
+<p class="leise">Heft: {% if heft_filter %}<a href="{{ pfad }}/konto/scans/?klasse={{ klasse.ordner }}">alle</a>{% else %}<b>alle</b>{% endif %}
+  {% for h in hefte %} · {% if h.id|string == heft_filter %}<b>{{ h.fach.name }} – {{ h.name }}</b>{% else %}<a href="{{ pfad }}/konto/scans/?klasse={{ klasse.ordner }}&amp;heft={{ h.id }}">{{ h.fach.name }} – {{ h.name }}</a>{% endif %}{% endfor %}</p>
+{% endif %}
+{# folded per notebook, newest first inside; after deleting a scan the way
+   back opens the notebook at the neighbouring photo (#foto-…) #}
+{% set gruppen = [] %}
+{% for h in hefte %}{% set reihe = eintraege|selectattr("0.heft_id", "equalto", h.id)|list %}{% if reihe %}{% set _ = gruppen.append((h, reihe)) %}{% endif %}{% endfor %}
+{% set ohne = eintraege|rejectattr("0.heft_id")|list %}{% if ohne %}{% set _ = gruppen.append((None, ohne)) %}{% endif %}
+{% for h, reihe in gruppen %}
+<details class="bereich" id="fotos-{{ h.id if h else 'ohne' }}"{% if gruppen|length == 1 %} open{% endif %}>
+  <summary><span class="name">{{ h.fach.name ~ " – " ~ h.name if h else "ohne Heft" }}</span>
+    <span class="marken"><span class="etikett">{{ reihe|length }} Foto{% if reihe|length != 1 %}s{% endif %}</span></span></summary>
+  {% for o, von in reihe %}
+  <div class="zeile" id="foto-{{ o.id }}">
+    {# a small picture beside the name (27.11.2026: a list of file names only) #}
+    <span class="mit-bild">{% if erste_seite.get(o.id) %}<a href="{{ pfad }}/konto/scans/{{ o.id }}?von=fotos"><img
+      class="daumen" loading="lazy" src="{{ pfad }}/konto/scans/seite/{{ erste_seite[o.id] }}/bild" alt=""></a>{% endif %}
+    <span><a href="{{ pfad }}/konto/scans/{{ o.id }}?von=fotos">{{ o.dateiname or "Foto" }}</a>
+      {% if o.gesperrt %}<b>(gesperrt)</b>{% endif %}{% if o.heft_unklar %} <span class="etikett wichtig">Heft unklar</span>{% endif %}
+      {% if foto_stand.get(o.id) %}<span class="etikett{% if foto_stand[o.id] == 'in der App' %} fertig{% endif %}">{{ foto_stand[o.id] }}</span>{% endif %}<br>
+      <span class="leise">{{ o.hochgeladen|zeit("%d.%m.%Y %H:%M", "") }}
+        {% if o.seiten and o.seiten > 1 %}· {{ o.seiten }} Seiten{% endif %}
+        {% if moderator %}· von {{ von }}{% endif %}</span></span></span>
+  </div>
+  {% endfor %}
+</details>
+{% else %}
+<div class="kasten"><p class="leise">Noch keine Fotos.</p></div>
+{% endfor %}
+
+{% endblock %}

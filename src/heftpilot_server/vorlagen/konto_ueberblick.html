@@ -1,0 +1,31 @@
+{% extends "basis.html" %}
+{% block titel %}Verlauf – Klasse {{ klasse.name }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }}</p>{% endblock %}
+{% block inhalt %}
+<p class="leise">Was in welchem Fach wann eingetragen und zuletzt freigegeben wurde. Namen von
+  Familien und Werte einzelner Kinder gibt es hier nicht.</p>
+{% for f in faecher %}
+<details class="bereich">
+  <summary><span class="name">{{ f.fach.name if f.fach else f.id }}</span>
+    <span class="marken"><span class="etikett">{{ f.eintraege|length }} Einträge</span>
+      {% if f.offen %}<span class="etikett wichtig">{{ f.offen }} Entwurf{% if f.offen > 1 %}e{% endif %} offen</span>{% endif %}
+      <span class="etikett">{{ "mit Lehrkraft" if f.lehrkraefte else "ohne Lehrkraft" }}</span></span></summary>
+  <div class="kasten">
+    {% for x in f.eintraege %}
+    <div class="zeile">
+      <span><a href="{{ pfad }}/konto/lesen/{{ klasse.ordner }}/{{ x.d.schluessel }}">{{ x.d.titel }}</a>
+        {% if x.d.status != "freigegeben" %}<b>(gesperrt)</b>{% endif %}<br>
+        <span class="leise">eingetragen {{ x.erst|zeit("%d.%m.%Y", "–") }}
+          {% if x.zuletzt and x.zuletzt != x.erst %}· zuletzt geändert {{ x.zuletzt|zeit("%d.%m.%Y", "") }}{% endif %}
+          · Version {{ x.d.version }}</span></span>
+    </div>
+    {% else %}
+    <p class="leise">Noch keine Einträge.</p>
+    {% endfor %}
+  </div>
+</details>
+{% else %}
+<div class="kasten">Noch keine Einträge in dieser Klasse.</div>
+{% endfor %}
+{% endblock %}

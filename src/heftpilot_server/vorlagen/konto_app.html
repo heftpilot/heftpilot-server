@@ -1,0 +1,124 @@
+{% extends "basis.html" %}
+{% block titel %}App verbinden – Klasse {{ klasse.name }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }}</p>{% endblock %}
+{% block inhalt %}
+
+{% if qr %}
+{% if in_app %}
+{# in the parents' area of the app (26.11.2026): this very app is the device –
+   the link hands the code over directly, no QR code, no screenshot; the
+   app's web view catches heftpilot://verbinden and connects #}
+<div class="kasten meldung ok">
+  <p><b>{{ qr.geraet or "Dieses Gerät" }}:</b> {{ a("Tippe", "Tippen Sie") }} auf den Knopf – die App verbindet sich
+    dann mit der Klasse {{ klasse.name }}.</p>
+  <p><a class="knopf" href="{{ qr.app }}">Diese App jetzt verbinden</a></p>
+  <p class="leise">Gilt bis {{ qr.bis|zeit("%H:%M") }} Uhr und nur für ein Gerät.</p>
+  <details><summary>Lieber ein anderes Handy verbinden?</summary>
+    <p>Dort in der Heftpilot-App unter Einstellungen → Eltern-Bereich → <b>Mit QR-Code
+      verbinden</b> diesen Code scannen:</p>
+    <p class="qr">{{ qr.bild }}</p>
+  </details>
+</div>
+{% else %}
+<div class="kasten meldung ok">
+  <p><b>{{ qr.geraet or "Neues Handy" }}:</b> in der Heftpilot-App unter Einstellungen →
+    Eltern-Bereich → <b>Mit QR-Code verbinden</b> diesen Code scannen.</p>
+  <p class="qr">{{ qr.bild }}</p>
+  <p class="leise">Gilt bis {{ qr.bis|zeit("%H:%M") }} Uhr und nur für ein Gerät. Ist die
+    App auf diesem Handy? Dann hier tippen:
+    <a class="knopf" href="{{ qr.app }}">In der App öffnen</a></p>
+</div>
+{% endif %}
+{% endif %}
+
+{% if passwort %}
+<div class="kasten meldung ok">
+  <p>Das Passwort für <b>{{ neu.geraet or neu.benutzer }}</b> –
+    <b>es wird nur dieses eine Mal angezeigt.</b> {{ a("Trag es jetzt in der App ein", "Tragen Sie es jetzt in der App ein") }}
+    (Einstellungen → Eltern-Bereich → Inhalte-Server).</p>
+  <p>Adresse: <b>{{ adresse }}</b><br>
+    Benutzer: <b>{{ neu.benutzer }}</b><br>
+    Passwort: <b class="geheim">{{ passwort }}</b></p>
+  <p class="leise">Die Bindestriche gehören zum Passwort.</p>
+</div>
+{% endif %}
+
+<h2>Handy verbinden</h2>
+<form class="kasten schmal" method="post" action="{{ pfad }}/konto/app/qr">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+  <p>Jedes Handy bekommt seinen eigenen Zugang. Der Server zeigt einen QR-Code, den die
+    App auf dem Handy des Kindes scannt – Benutzer und Passwort trägt sie selbst ein.</p>
+  <label for="geraet">Name des Geräts (freiwillig)</label>
+  <input id="geraet" type="text" name="geraet" maxlength="40" autocomplete="off"
+         placeholder="z. B. Tablet oder Handy 2">
+  <p class="leise">{{ a("Nur für dich, damit du die Geräte unten auseinanderhältst", "Nur für Sie, damit Sie die Geräte unten auseinanderhalten") }}. Leer lassen
+    ergibt „Handy 1“, „Handy 2“ …</p>
+  <button type="submit">{% if in_app %}Diese App verbinden{% else %}QR-Code zeigen{% endif %}</button>
+</form>
+
+<h2>Verbundene Geräte</h2>
+{% if geraete %}
+{% for z in geraete %}
+<div class="kasten schmal">
+  <p><b>{{ z.geraet or z.benutzer }}</b><br>
+    <span class="leise">Benutzer {{ z.benutzer }} · verbunden am {{ z.erstellt|zeit("%d.%m.%Y") }}
+    · {% if z.zuletzt_genutzt %}zuletzt genutzt {{ z.zuletzt_genutzt.strftime("%d.%m.%Y") }}{% else %}noch nicht genutzt{% endif %}</span></p>
+  {# folded, with a tick (27.11.2026): the child's device loses its access #}
+  <details class="aktion">
+    <summary>Gerät abmelden …</summary>
+    <form method="post" action="{{ pfad }}/konto/app/abmelden">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="zugang" value="{{ z.id }}">
+      <label class="haken"><input type="checkbox" name="bestaetigt" value="ja" required>
+        Ja, dieses Gerät abmelden – es bekommt keine neuen Inhalte mehr.</label>
+      <button type="submit" class="gefahr">Abmelden</button>
+    </form>
+  </details>
+  <details>
+    <summary>Neues Passwort, Benutzer ändern</summary>
+    <form method="post" action="{{ pfad }}/konto/app/erzeugen">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="zugang" value="{{ z.id }}">
+      <p class="leise">Ein neues Passwort macht das alte dieses Geräts sofort ungültig;
+        die anderen Geräte bleiben.</p>
+      <button type="submit" class="leise">Neues Passwort erzeugen</button>
+    </form>
+    <form method="post" action="{{ pfad }}/konto/app/benutzer">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="zugang" value="{{ z.id }}">
+      <label for="benutzer-{{ loop.index }}">Benutzer</label>
+      <input id="benutzer-{{ loop.index }}" type="text" name="benutzer" value="{{ z.benutzer }}"
+             required minlength="3" maxlength="24" pattern="[a-z0-9][a-z0-9-]{1,22}[a-z0-9]"
+             autocomplete="off">
+      <button type="submit" class="leise">Benutzer ändern</button>
+    </form>
+  </details>
+</div>
+{% endfor %}
+{% else %}
+<p class="kasten schmal leise">Noch kein Gerät verbunden.</p>
+{% endif %}
+
+<h2>Ohne Kamera: Zugang von Hand</h2>
+<form class="kasten schmal" method="post" action="{{ pfad }}/konto/app/erzeugen">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+  <label for="benutzer">Benutzer (Vorschlag, {{ a("du kannst", "Sie können") }} ihn ändern)</label>
+  <input id="benutzer" type="text" name="benutzer" value="{{ vorschlag }}" required
+         minlength="3" maxlength="24" pattern="[a-z0-9][a-z0-9-]{1,22}[a-z0-9]" autocomplete="off">
+  <label for="geraet-hand">Name des Geräts (freiwillig)</label>
+  <input id="geraet-hand" type="text" name="geraet" maxlength="40" autocomplete="off">
+  <p class="leise">3 bis 24 Zeichen: Kleinbuchstaben, Ziffern, Bindestrich. Bitte keinen
+    Namen – der Benutzer steht in den Protokollen des Servers. Das Passwort erzeugt der
+    Server und zeigt es {{ a("dir", "Ihnen") }} einmal an; in der App unter Einstellungen → Eltern-Bereich →
+    Inhalte-Server mit der Adresse <b>{{ adresse }}</b> eintragen.</p>
+  <button type="submit" class="leise">Zugang anlegen und Passwort erzeugen</button>
+</form>
+<p class="leise">Die Zugänge gehören {{ a("dir", "Ihnen") }}, nicht der Klasse: Moderatoren sehen {{ a("deine", "Ihre") }}
+  Passwörter nie. Die Adresse bleibt über die Schuljahre gleich (aus der 5c wird die 6c).</p>
+{% endblock %}

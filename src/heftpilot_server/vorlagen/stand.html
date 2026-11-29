@@ -1,0 +1,99 @@
+{% extends "basis.html" %}
+{% block titel %}{{ fach.name }}: Stand der Hefte{% endblock %}
+{% block pfad %}<a href="{{ basis }}/{{ klasse.ordner }}/">Klasse {{ klasse.name }}</a> ›
+  <a href="{{ basis }}/{{ klasse.ordner }}/{{ fach.id }}/">{{ fach.name }}</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }} · Ist das Heft vollständig?</p>{% endblock %}
+{% macro feld(f, h) %}
+{%- set beschriftung = ("ca. " if f.ca else "") ~ (f.tag|tag_de if f.tag else "S. " ~ f.seite) ~ ": " ~ f.text ~ ((" – Lücke davor vermutet" ~ (": " ~ f.luecke if f.luecke else "")) if f.luecke is not none else "") -%}
+{% if f.luecke is not none %}<span class="feld luecke" title="Lücke davor vermutet{{ ': ' ~ f.luecke if f.luecke }}">⚠<small>Lücke</small></span>{% endif %}
+{% if klickbar %}
+{#- in the account every field opens the page of its lesson or page #}
+<a class="feld {{ f.zustand }} klick" title="{{ beschriftung }}" aria-label="{{ beschriftung }} – Details"
+   href="{{ basis }}/{{ klasse.ordner }}/{{ fach.id }}/{% if f.tag %}tag/{{ f.tag.isoformat() }}{% else %}seite/{{ h.nummer }}/{{ f.seite }}{% endif %}">
+  {{- f.zeichen -}}
+  {% if f.zustand == "fehlt" and f.tag in angefragt %}<small>angefragt</small>{% endif %}
+  <small>{% if f.ca %}ca. {% endif %}{% if f.tag %}{{ ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][f.tag.weekday()] }} {{ f.tag.strftime("%d.%m.") }}{% else %}S. {{ f.seite }}{% endif %}</small>
+</a>
+{% else %}
+<span class="feld {{ f.zustand }}" title="{{ beschriftung }}">
+  {%- if f.zustand == "da" and f.dokument -%}
+  <a href="{{ basis }}/{{ klasse.ordner }}/{{ f.dokument.schluessel }}" aria-label="{{ beschriftung }}">{{ f.zeichen }}</a>
+  {%- elif f.zustand == "teil" and moderator and f.seite_scan -%}
+  <a href="{{ pfad }}/konto/scans/{{ f.seite_scan.original_id }}#seite-{{ f.seite_scan.nr }}" aria-label="{{ beschriftung }}">{{ f.zeichen }}</a>
+  {%- elif f.zustand == "fehlt" and hochladen -%}
+  <a href="{{ pfad }}/konto/scans/?klasse={{ klasse.ordner }}&amp;heft={{ h.id }}" aria-label="{{ beschriftung }} – Foto hochladen">{{ f.zeichen }}</a>
+  {%- else -%}{{ f.zeichen }}{%- endif -%}
+  {% if f.zustand == "fehlt" and f.tag in angefragt %}<small>angefragt</small>{% endif %}
+  <small>{% if f.ca %}ca. {% endif %}{% if f.tag %}{{ ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][f.tag.weekday()] }} {{ f.tag.strftime("%d.%m.") }}{% else %}S. {{ f.seite }}{% endif %}</small>
+</span>
+{% endif %}
+{%- endmacro %}
+{% block inhalt %}
+<style>
+  .stand-heft { margin: 0 0 26px; }
+  .stand-heft h2 { margin-bottom: 4px; }
+  .satz { font-weight: 600; margin: 0 0 12px; }
+  .woche { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+  .woche > b { min-width: 8.5em; font-weight: 400; color: var(--grau); font-size: .9rem; }
+  .felder { display: flex; flex-wrap: wrap; gap: 6px; }
+  .feld { display: inline-flex; flex-direction: column; align-items: center; min-width: 3.4em;
+          padding: 4px 6px; border-radius: 10px; border: 1px solid var(--linie);
+          background: var(--karte); font-size: 1.15rem; line-height: 1.2; }
+  .feld a { text-decoration: none; }
+  a.feld.klick { text-decoration: none; color: var(--text); cursor: pointer;
+                 box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+  a.feld.klick:hover, a.feld.klick:focus { border-color: var(--akzent, #2563eb); }
+  .feld small { font-size: .7rem; color: var(--grau); }
+  .feld.fehlt { border-color: #d97706; border-width: 2px; }
+  .feld.da { border-color: #16a34a; }
+  .feld.luecke { border-color: #b91c1c; border-style: dashed; }
+  .legende { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .85rem; color: var(--grau); }
+</style>
+<p class="legende">
+  <span>✓ in der App</span><span>◐ Foto da, wird abgeschrieben</span>
+  <span>○ fehlt</span><span>– fiel aus / nichts Neues</span>
+  {% if staende|length > 1 %}<span>· im anderen Heft</span>{% endif %}
+  <span>⚠ davor fehlt vermutlich etwas</span><span>ca. Datum geschätzt</span>
+</p>
+{% if gerade %}
+<div class="kasten meldung ok">Angefragt: {{ fach.name }} vom {{ gerade|tag_de }}. Die Heftcrew
+  bekommt eine Mail; sobald es abgeschrieben ist, {{ a("bekommst du", "bekommen Sie") }} den Link
+  zum Abschreiben.</div>
+{% endif %}
+{% if klickbar %}
+<p class="leise">{{ a("Tippe", "Tippen Sie") }} auf einen Tag: Fotos und Eintrag dieser Stunde, Foto
+  hochladen{% if moderator %}, Datum bestätigen, Lücke vermerken{% endif %}{% if bitten %}, gefehlt? um
+  die Heftseiten bitten{% endif %}.</p>
+{% endif %}
+{% for st in staende %}
+{% set h = st.heft %}
+<section class="stand-heft">
+  <h2>{{ h.name }}{% if h.abgeschlossen %} (abgeschlossen){% endif %}</h2>
+  <p class="satz">{{ st.satz }}</p>
+  {% if st.ohne_stelle %}<p class="leise">{{ st.ohne_stelle }} Foto{% if st.ohne_stelle != 1 %}s{% endif %}
+    noch ohne {{ "Datum" if st.nach_datum else "Seitenzahl" }} – die Moderatoren ordnen {{ "sie" if st.ohne_stelle != 1 else "es" }} zu.</p>{% endif %}
+  {% if st.nach_datum %}
+    {% for w, felder in st.wochen %}
+    <div class="woche"><b>{{ w.text }}</b>
+      <span class="felder">{% for f in felder %}{{ feld(f, h) }}{% endfor %}</span></div>
+    {% else %}
+    <p class="leise">In dieser Zeit keine {{ fach.name }}-Stunden im Stundenplan.</p>
+    {% endfor %}
+  {% else %}
+    {% if st.seiten %}
+    <div class="felder">{% for f in st.seiten %}{{ feld(f, h) }}{% endfor %}</div>
+    <p class="leise">Ein Heft nach Seitenzahlen – wann eine Seite im Unterricht entstand,
+      steht nicht im Heft; die Felder zeigen deshalb Seiten statt Stunden.</p>
+    {% endif %}
+  {% endif %}
+  {% if hochladen %}<p><a class="knopf klein" href="{{ pfad }}/konto/scans/?klasse={{ klasse.ordner }}&amp;heft={{ h.id }}">Fotos für {{ h.name }} hochladen</a></p>{% endif %}
+</section>
+{% endfor %}
+{% if staende|selectattr("nach_datum")|list %}
+<p class="leise">Gezeigt: die letzten {{ wochen }} Wochen.
+  {% if wochen < wochen_max %}<a href="{{ basis }}/{{ klasse.ordner }}/{{ fach.id }}/stand?wochen={{ [wochen * 2, wochen_max]|min }}">Weiter zurück</a>{% endif %}</p>
+{% endif %}
+<p class="leise">Grundlage: der Stundenplan der Klasse und die Meldungen der Heftcrew
+  („fiel aus“, „nichts Neues“). Fotos sind hier nicht zu sehen – sie stammen aus den
+  Heften verschiedener Kinder.</p>
+{% endblock %}

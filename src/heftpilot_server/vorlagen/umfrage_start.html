@@ -1,0 +1,47 @@
+{% extends "basis.html" %}
+{% block titel %}Umfrage{% endblock %}
+{% block meta %}
+{# link preview on LinkedIn, WhatsApp, Facebook (26.11.2026) #}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Heftpilot">
+<meta property="og:title" content="Umfrage: Wie soll es mit Heftpilot weitergehen?">
+<meta property="og:description" content="Lern-App aus den Heften der Klasse – ohne Werbung, ohne Namen oder Noten. Kurze Umfrage für Eltern und Lehrkräfte: 4 Minuten, anonym.">
+<meta property="og:url" content="{{ seite_url }}">
+<meta property="og:image" content="{{ vorschau_url }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Lern-App aus den Heften der Klasse – ohne Werbung, ohne Namen oder Noten. Kurze Umfrage für Eltern und Lehrkräfte: 4 Minuten, anonym.">
+{% endblock %}
+{% block unter %}<p class="unter">Wie soll es mit Heftpilot weitergehen? Ca. 4 Minuten, anonym</p>{% endblock %}
+{% block inhalt %}
+<div class="schmal">
+  <p>Heftpilot macht aus den Heften einer Schulklasse Lernkarten und Vokabeln für eine
+    App: Eltern fotografieren die Heftseiten, eine KI schreibt sie ab, Eltern der Klasse
+    prüfen und geben frei. Die App ist kostenlos und ohne Werbung. Keine Namen oder Noten,
+    die Lernstände bleiben auf dem Gerät.</p>
+  <p>Gerade testet die 5. Klasse meines Sohnes in Bayern. Mit dieser Umfrage möchte ich herausfinden,
+    ob andere Klassen das auch brauchen und wie es weitergehen kann.</p>
+  <p class="leise">Ansehen: <a href="{{ startseite or (pfad ~ '/') }}" target="_blank">Infoseite</a>
+    · <a href="{{ pfad }}/anleitung.html" target="_blank">Anleitung für Familien</a></p>
+  {% include "_umfrage_ausprobieren.html" %}
+  {% if schon %}
+  <div class="kasten meldung ok">Sie haben in diesem Browser schon teilgenommen – danke!
+    <a href="{{ pfad }}/konto/umfrage/danke">Zur Warteliste</a></div>
+  {% endif %}
+  <div class="kasten">
+    <form method="get" action="{{ pfad }}/konto/umfrage/fragen">
+      <p><b>Sie sind …</b></p>
+      {% for wert, text in rollen.items() %}
+      <label class="haken"><input type="radio" name="rolle" value="{{ wert }}" required> {{ text }}</label>
+      {% endfor %}
+      <button type="submit">Weiter</button>
+    </form>
+  </div>
+  <p class="leise">Die Antworten werden ohne Namen, ohne IP-Adresse und nur mit dem Tag
+    gespeichert. Eine Mailadresse für die Warteliste können Sie am Ende freiwillig
+    angeben – sie wird getrennt von den Antworten gespeichert. Mehr in der
+    <a href="{{ pfad }}/datenschutz.html" target="_blank">Datenschutzerklärung</a>.</p>
+</div>
+{% endblock %}

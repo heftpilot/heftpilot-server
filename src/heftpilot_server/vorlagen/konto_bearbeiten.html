@@ -1,0 +1,82 @@
+{% extends "basis.html" %}
+{% block titel %}Bearbeiten: {{ pfad_datei }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a> ›
+  <a href="{{ pfad }}/konto/entwuerfe/">Freigeben</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }}{% if herkunft %} · {{ herkunft }}{% endif %}</p>{% endblock %}
+{% block inhalt %}
+{# the same row of ways as on the reading and draft pages #}
+{% if weiter or dokument %}
+<nav class="wege">
+  {% if weiter %}<a href="{{ pfad }}/konto/entwuerfe/{{ weiter.id }}">Entwurf</a>{% endif %}
+  {% if dokument and dokument.status == "freigegeben" %}<a href="{{ pfad }}/konto/lesen/{{ klasse.ordner }}/{{ dokument.schluessel }}">Lesen</a>{% endif %}
+  {% if dokument %}<a href="{{ pfad }}/konto/versionen/?klasse={{ klasse.ordner }}&amp;pfad={{ pfad_datei|urlencode }}">Versionen ({{ dokument.version }})</a>{% endif %}
+  {% if dokument and dokument.status == "freigegeben" %}<a class="leise" href="{{ pfad }}/konto/versionen/?klasse={{ klasse.ordner }}&amp;pfad={{ pfad_datei|urlencode }}#loeschen">Aus der App nehmen …</a>{% endif %}
+  <a href="{{ pfad }}/konto/hilfe">Hilfe zum Aufbau</a>
+</nav>
+{% endif %}
+
+{% if pruefung %}
+{% if pruefung.fehler %}
+<div class="kasten meldung fehler"><b>Fehler – so noch nicht speicherbar:</b>
+  <ul>{% for f in pruefung.fehler %}<li>{{ f }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% if pruefung.hinweise %}
+<div class="kasten meldung hinweis"><b>Hinweise:</b>
+  <ul>{% for h in pruefung.hinweise %}<li>{{ h }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% endif %}
+
+{% include "_andere_ki.html" %}
+
+<div class="mit-fotos">
+{% if fotos %}
+<details class="fotos-spalte" open>
+  <summary>{{ "Foto" if fotos|length == 1 else fotos|length ~ " Fotos" }} der Heftstelle</summary>
+  {% for x in fotos %}
+  <figure>
+    <a href="{{ pfad }}/konto/scans/seite/{{ x.id }}/gross" target="_blank" rel="noopener" title="Antippen zum Vergrößern"><img
+      src="{{ pfad }}/konto/scans/seite/{{ x.id }}/bild" alt="Foto {{ loop.index }}" loading="lazy"></a>
+    <figcaption class="leise">{% if fotos|length > 1 %}Teil {{ loop.index }} · {% endif %}<a href="{{ pfad }}/konto/scans/{{ x.original_id }}">{{ x.original.dateiname or "Scan" }}{% if (x.original.seiten or 1) > 1 %}, Seite {{ x.nr }}{% endif %}</a>
+      · <a href="{{ pfad }}/konto/scans/{{ x.original_id }}#seite-{{ x.nr }}">Zuordnung ändern</a></figcaption>
+  </figure>
+  {% endfor %}
+</details>
+{% endif %}
+<form method="post" action="{{ pfad }}/konto/bearbeiten/">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+  <input type="hidden" name="scans" value="{{ scan_ids }}">
+  <input type="hidden" name="fotos" value="{% for x in fotos %}{{ x.id }}{% if not loop.last %},{% endif %}{% endfor %}">
+  <input type="hidden" name="herkunft" value="{{ herkunft }}">
+  {% if weiter %}<input type="hidden" name="entwurf" value="{{ weiter.id }}">{% endif %}
+  {% if not dokument %}<input type="hidden" name="neu" value="ja">{% endif %}
+  {# folded (27.11.2026): it comes by itself and is rarely changed – it stood
+     between the prompt and the field for the answer #}
+  <details class="mehr"><summary>Dateiname{% if not dokument %} ändern{% endif %}: <code>{{ pfad_datei }}</code></summary>
+  <label for="pfad_datei">Dateiname <span class="leise">(entsteht von selbst – nur bei Bedarf ändern)</span></label>
+  <input id="pfad_datei" type="text" name="pfad" value="{{ pfad_datei }}" required
+         {% if dokument %}readonly{% endif %}>
+  </details>
+  <label for="markdown">Text der Abschrift</label>
+  {# folded on this page instead of a link that left the form (27.11.2026) #}
+  <details class="mehr" id="hilfe"><summary>Aufbau und Abfragearten</summary>
+    {% with hilfe_praefix = "hilfe-" %}{% include "_hilfe_inhalt.html" %}{% endwith %}
+  </details>
+  <button type="button" class="klein leise" data-markieren="markdown" hidden
+          title="Danach die Antwort des KI-Programms einfügen – sie ersetzt den alten Text">Alles markieren</button>
+  <textarea id="markdown" name="markdown" rows="24" spellcheck="true">{{ markdown }}</textarea>
+  <p class="leise">{% if anzahl_scans %}Verknüpft mit {{ anzahl_scans }} Foto(s).{% else %}Noch kein Foto
+    verknüpft – Fotos lassen sich nach dem Speichern auf der Seite des Entwurfs hochladen.{% endif %}
+    Gespeichert wird ein Entwurf; in der App ist er erst nach der Freigabe.</p>
+  <button type="submit" name="aktion" value="pruefen" class="leise">Prüfen und Vorschau</button>
+  <button type="submit" name="aktion" value="speichern">Als Entwurf speichern</button>
+</form>
+</div>
+
+
+{% if vorschau %}
+<h2>Vorschau</h2>
+<div class="kasten text">{{ vorschau|safe }}</div>
+{% endif %}
+<script src="{{ pfad }}/konto/kopieren.js?v={{ kopieren_version }}" defer></script>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends "basis.html" %}
+{% block titel %}Versionen: {{ d.titel }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a> ›
+  <a href="{{ pfad }}/konto/entwuerfe/">Freigeben</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }} · {{ pfad_datei }}</p>{% endblock %}
+{% block inhalt %}
+{# the same row of ways as on the reading and draft pages #}
+<nav class="wege">
+  <a href="{{ pfad }}/konto/bearbeiten/?klasse={{ klasse.ordner }}&amp;pfad={{ pfad_datei|urlencode }}">Bearbeiten</a>
+  {% if d.status == "freigegeben" %}<a href="{{ pfad }}/konto/lesen/{{ klasse.ordner }}/{{ d.schluessel }}">Lesen</a>{% endif %}
+  <a href="#fotos">Fotos der Heftseite</a>
+</nav>
+{% if d.status != "freigegeben" %}
+<div class="kasten meldung hinweis"><b>Im Papierkorb – aus der App genommen</b>: Familien sehen
+  diesen Eintrag nicht mehr (App und Leseseite); alle Versionen bleiben hier, bis ihn jemand
+  im <a href="{{ pfad }}/konto/entwuerfe/papierkorb?klasse={{ klasse.ordner }}">Papierkorb</a>
+  endgültig löscht.
+  <form method="post" action="{{ pfad }}/konto/versionen/sichtbar" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+    <input type="hidden" name="pfad" value="{{ pfad_datei }}">
+    <input type="hidden" name="aktion" value="ein">
+    <button type="submit">Wieder in die App</button>
+  </form></div>
+{% endif %}
+<h2 id="fotos">Fotos dieses Eintrags</h2>
+<div class="kasten">
+  {% for x in fotos %}
+  <div class="zeile">
+    <span class="mit-bild"><a href="{{ pfad }}/konto/scans/{{ x.original_id }}"><img class="daumen" loading="lazy"
+      src="{{ pfad }}/konto/scans/seite/{{ x.id }}/bild" alt=""></a>
+      <span>Foto {{ loop.index }}<br><span class="leise">{{ x.original.dateiname or "Scan" }}{% if (x.original.seiten or 1) > 1 %}, Seite {{ x.nr }}{% endif %}</span></span></span>
+    <form method="post" action="{{ pfad }}/konto/versionen/fotos#fotos" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="pfad" value="{{ pfad_datei }}">
+      <span class="pfeile">{% if not loop.first %}<button type="submit" class="leise pfeil" name="foto" value="hoch:{{ x.id }}" title="nach vorn">↑</button>{% endif %}{% if not loop.last %}<button type="submit" class="leise pfeil" name="foto" value="runter:{{ x.id }}" title="nach hinten">↓</button>{% endif %}</span>
+      <button type="submit" class="leise" name="foto" value="loesen:{{ x.id }}" title="Das Foto gehört nicht zu diesem Eintrag">lösen</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="leise">Mit diesem Eintrag ist kein Foto verbunden.</p>
+  {% endfor %}
+</div>
+
+<p class="leise">Jede Freigabe legt eine neue Version an; keine wird überschrieben.
+  „Wiederherstellen“ öffnet die alte Fassung im Editor – gespeichert wird sie als Entwurf
+  und geht durch die Freigabe wie jede Änderung.</p>
+{# the newest version open, the older ones folded together #}
+{% for v, von, unterschiede in liste %}
+{% if loop.index == 2 %}<details class="bereich" id="aeltere">
+  <summary><span class="name">Ältere Versionen</span>
+    <span class="marken"><span class="etikett">{{ liste|length - 1 }}</span></span></summary>{% endif %}
+<div class="kasten">
+  <b>Version {{ v.version }}</b>{% if v.version == d.version %} (aktuell){% endif %} ·
+  {{ v.geaendert_am|zeit }} · {{ von }}
+  {% if v.version != d.version %}
+  · <a href="{{ pfad }}/konto/bearbeiten/?klasse={{ klasse.ordner }}&amp;pfad={{ pfad_datei|urlencode }}&amp;version={{ v.version }}">wiederherstellen</a>
+  {% else %}
+  · <a href="{{ pfad }}/konto/bearbeiten/?klasse={{ klasse.ordner }}&amp;pfad={{ pfad_datei|urlencode }}">bearbeiten</a>
+  {% endif %}
+  {% if unterschiede %}
+  <details><summary>Änderungen gegenüber Version {{ v.version - 1 }}</summary>
+    <div class="diff">{% for art, z in unterschiede %}<div class="{{ art }}">{{ z }}</div>{% endfor %}</div>
+  </details>
+  {% elif not loop.last %}
+  <br><span class="leise">keine Änderung am Text gegenüber Version {{ v.version - 1 }} –
+    geändert haben sich nur Mediendateien (Bild, Ton, Video, Arbeitsblatt)</span>
+  {% endif %}
+</div>
+{% if loop.last and loop.length > 1 %}</details>{% endif %}
+{% endfor %}
+{% if d.status == "freigegeben" %}
+<details class="bereich" id="loeschen">
+  <summary><span class="name">Löschen (aus der App nehmen) …</span></summary>
+  <form method="post" action="{{ pfad }}/konto/versionen/sichtbar" class="schmal">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+    <input type="hidden" name="pfad" value="{{ pfad_datei }}">
+    <input type="hidden" name="aktion" value="aus">
+    <p class="leise">Z. B. doppelt, fehlerhaft oder Verlagsmaterial. Der Eintrag verschwindet
+      sofort aus App und Leseseite und kommt in den Papierkorb der Klasse; alle Versionen
+      bleiben, „Wieder in die App“ holt ihn zurück. Lernstände auf den Geräten bleiben. Die
+      Fotos bleiben im Heft.</p>
+    <label class="haken"><input type="checkbox" name="bestaetigt" value="ja" required>
+      Ja, „{{ d.titel }}“ in den Papierkorb.</label>
+    <button type="submit" class="gefahr">In den Papierkorb</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

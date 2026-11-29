@@ -1,0 +1,13 @@
+{% extends "basis.html" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block inhalt %}
+{# from a mail (28.11.2026): both links are built only from the checked path (app_anmeldung.py) #}
+<div class="kasten schmal">
+  <p><a class="knopf gross" href="{{ app_link }}">In der App öffnen</a></p>
+  <p class="leise">Die Heftpilot-App öffnet den Eltern-Bereich genau an dieser Stelle.</p>
+</div>
+<div class="kasten schmal">
+  <p>App noch nicht aktuell oder nicht installiert, oder am Computer? Dann im Browser:</p>
+  <p><a class="knopf" href="{{ browser_link }}">Im Browser öffnen</a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,164 @@
+{% extends "basis.html" %}
+{# One lesson of a subject (info) or one page of a notebook by page (seite),
+   reached from a field on „Stand der Hefte“ (13.11.2026): everything about it
+   and what can be done right here. Every form sends back to this page. #}
+{% block titel %}{% if info %}{{ fach.name }} · {{ info.tag|tag_de }}{% else %}{{ fach.name }} · {{ heft.name }} S. {{ seite.seite }}{% endif %}{% endblock %}
+{% block pfad %}<a href="{{ basis }}/{{ klasse.ordner }}/">Klasse {{ klasse.name }}</a> ›
+  <a href="{{ basis }}/{{ klasse.ordner }}/{{ fach.id }}/stand">{{ fach.name }}: Stand der Hefte</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }}</p>{% endblock %}
+
+{% macro versteckt() %}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="zurueck" value="{{ zurueck }}">
+{%- endmacro %}
+
+{% macro stelle_block(x, mit_hochladen) %}
+<section class="kasten tag-heft">
+  <h2><span class="zeichen {{ x.zustand }}">{{ x.zeichen }}</span> {{ x.heft.name }}
+    <span class="leise">– {{ x.text }}</span></h2>
+  {% set st = x.stelle %}
+  {% if st and st.geschaetzt %}
+  <p><b>ca. {{ st.datum.strftime("%d.%m.") }}</b> – kein Datum im Heft, von der KI geschätzt.</p>
+  {% if moderator and x.fotos %}
+  <form method="post" action="{{ pfad }}/konto/scans/seite/{{ x.fotos[0].id }}/datum-bestaetigen" class="inline">
+    {{ versteckt() }}<button type="submit" class="klein">Datum stimmt</button>
+  </form>
+  <details class="mehr"><summary>Anderer Tag …</summary>
+    <form method="post" action="{{ pfad }}/konto/scans/seite/{{ x.fotos[0].id }}/zuordnen">
+      {{ versteckt() }}
+      <label for="anders-{{ x.fotos[0].id }}">Datum des Eintrags</label>
+      <input id="anders-{{ x.fotos[0].id }}" type="date" name="datum" required value="{{ st.datum.isoformat() }}">
+      <button type="submit" class="klein">verschieben</button>
+      <p class="leise">Verschiebt das erste Foto; weitere Teile auf der Seite des Scans.</p>
+    </form>
+  </details>
+  {% endif %}
+  {% endif %}
+  {% if x.dokument %}
+  <p><a class="knopf klein" href="{{ basis }}/{{ klasse.ordner }}/{{ x.dokument.schluessel }}">Lesen: {{ x.dokument.titel }}</a>
+    {% if info %}<a class="knopf klein" href="{{ basis }}/{{ klasse.ordner }}/zeitraum?von={{ info.tag.isoformat() }}&amp;bis={{ info.tag.isoformat() }}&amp;abschreiben=1">Zum Nachtragen</a>{% endif %}</p>
+  {% endif %}
+  {% if moderator and x.fotos %}
+  <div class="tag-fotos">{% for y in x.fotos %}
+    <a href="{{ pfad }}/konto/scans/seite/{{ y.id }}/gross" title="Antippen zum Vergrößern"><img loading="lazy" src="{{ pfad }}/konto/scans/seite/{{ y.id }}/bild" alt="Teil {{ loop.index }}"></a>
+  {% endfor %}</div>
+  <p class="leise"><a href="{{ pfad }}/konto/scans/{{ x.fotos[0].original_id }}#seite-{{ x.fotos[0].nr }}">zum Scan</a>{% if x.zustand == "teil" %} · <a href="{{ pfad }}/konto/scans/abschreiben?klasse={{ klasse.ordner }}">abschreiben</a>{% endif %}</p>
+  {% endif %}
+  {% if st and st.anschluss %}
+  <p>{{ "⚠ " if st.anschluss == "luecke" }}{{ anschluss_texte[st.anschluss] }}{% if st.anschluss_notiz %}: <span class="leise">{{ st.anschluss_notiz }}</span>{% endif %}</p>
+  {% endif %}
+  {% if moderator and st and x.fotos %}
+  <details class="mehr"{% if st.anschluss == "luecke" %} open{% endif %}><summary>Schließt an den Eintrag davor an?</summary>
+    <form method="post" action="{{ pfad }}/konto/scans/seite/{{ x.fotos[0].id }}/anschluss">
+      {{ versteckt() }}
+      <select name="anschluss" aria-label="Anschluss">
+        <option value="">nicht geprüft</option>
+        {% for wert, text in anschluss_texte.items() %}<option value="{{ wert }}"{% if st.anschluss == wert %} selected{% endif %}>{{ text }}</option>{% endfor %}
+      </select>
+      <input type="text" name="notiz" maxlength="500" placeholder="woran man es sieht (freiwillig)"
+             value="{{ st.anschluss_notiz or '' }}" aria-label="Beleg">
+      <button type="submit" class="klein">speichern</button>
+    </form>
+  </details>
+  {% endif %}
+  {% if mit_hochladen and hochladen and not x.heft.abgeschlossen and x.zustand in ("fehlt", "anders") %}
+  <details class="mehr"><summary>Foto für {{ x.heft.name }} hochladen{% if info %} – aus dieser Stunde{% endif %}</summary>
+    <form method="post" action="{{ pfad }}/konto/scans/" enctype="multipart/form-data">
+      {{ versteckt() }}
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="heft" value="{{ x.heft.id }}">
+      {% if info %}<input type="hidden" name="datum_vorschlag" value="{{ info.tag.isoformat() }}">{% endif %}
+      {% with feld_id = "dateien-" ~ x.heft.id ~ ("-" ~ info.tag.isoformat() if info else ""), titel = None %}{% include "_fotos_waehlen.html" %}{% endwith %}
+      {% include "_zustimmung.html" %}
+      <button type="submit" class="klein">Hochladen</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% block inhalt %}
+<style>
+  .tag-nav { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 14px; }
+  .tag-heft h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  .tag-heft .zeichen { display: inline-block; min-width: 1.4em; text-align: center; }
+  .tag-fotos { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag-fotos img { width: 140px; height: auto; border-radius: 8px; border: 1px solid var(--linie); }
+  form.inline { display: inline; }
+</style>
+{% if info %}
+<nav class="tag-nav">
+  {% if info.vorher %}<a href="{{ basis }}/{{ klasse.ordner }}/{{ fach.id }}/tag/{{ info.vorher.isoformat() }}">‹ {{ info.vorher|tag_de }}</a>{% else %}<span></span>{% endif %}
+  {% if info.nachher %}<a href="{{ basis }}/{{ klasse.ordner }}/{{ fach.id }}/tag/{{ info.nachher.isoformat() }}">{{ info.nachher|tag_de }} ›</a>{% endif %}
+</nav>
+{% if hochgeladen %}
+{# back from the upload on this page: the photo has no spot yet (review 16.11.) #}
+<div class="kasten meldung ok">{{ hochgeladen }} Foto{{ "s" if hochgeladen != 1 }} gespeichert –
+  danke! Ein Moderator ordnet {{ "sie" if hochgeladen != 1 else "es" }} dieser Stunde zu; bis dahin
+  steht hier noch „fehlt“.</div>
+{% endif %}
+{% if not info.stunde %}<p class="leise">Laut Stundenplan keine {{ fach.name }}-Stunde an diesem Tag.</p>{% endif %}
+{% if info.wirkung %}<div class="kasten meldung hinweis">Gemeldet: {{ "fiel aus" if info.wirkung == "ausfall" else "nichts Neues im Heft" }}.</div>{% endif %}
+
+{% for x in info.hefte %}{{ stelle_block(x, True) }}{% else %}
+<p class="leise">{{ fach.name }} hat noch kein Heft nach Datum.</p>
+{% endfor %}
+
+{% if moderator and info.offen %}
+<section class="kasten tag-heft">
+  <h2>Fotos ohne Datum, die von diesem Tag sein können</h2>
+  <p class="leise">Ihr Zeitfenster enthält diesen Tag. Passt eins, mit einem Tipp hierher.</p>
+  {% for y in info.offen %}
+  <div class="zeile">
+    <a href="{{ pfad }}/konto/scans/seite/{{ y.id }}/gross"><img class="daumen" loading="lazy" src="{{ pfad }}/konto/scans/seite/{{ y.id }}/bild" alt="Foto"></a>
+    <span class="leise">{{ y.original.heft.name }} · hochgeladen {{ y.original.hochgeladen|zeit("%d.%m.") }}{% if y.original.datum_vorschlag %} · angegeben: {{ y.original.datum_vorschlag.strftime("%d.%m.") }}{% endif %}</span>
+    <form method="post" action="{{ pfad }}/konto/scans/seite/{{ y.id }}/zuordnen" class="inline">
+      {{ versteckt() }}<input type="hidden" name="datum" value="{{ info.tag.isoformat() }}">
+      <button type="submit" class="klein">gehört zu {{ info.tag.strftime("%d.%m.") }}</button>
+    </form>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% set da = info.hefte|selectattr("zustand", "in", ["da", "teil"])|list %}
+{% if info.stunde and not info.zukunft %}
+<section class="kasten">
+  {% if heftcrew %}
+  <form method="post" action="{{ pfad }}/konto/heftdienst/ausfall" class="inline">
+    {{ versteckt() }}
+    <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+    <input type="hidden" name="tag" value="{{ info.tag.isoformat() }}">
+    <input type="hidden" name="fach" value="{{ fach.id }}">
+    {% if info.wirkung %}
+    <button type="submit" name="aktion" value="nein" class="klein">Meldung zurücknehmen</button>
+    {% else %}
+    <button type="submit" name="aktion" value="nichts" class="klein">Nichts Neues im Heft</button>
+    <button type="submit" name="aktion" value="ausfall" class="klein">Fiel aus</button>
+    {% endif %}
+  </form>
+  {% endif %}
+  {# only lessons that took place, of the last weeks (bitte.anfragbar) #}
+  {% if bitten and not da and (angefragt or anfragbar) %}
+  {% if angefragt %}<p class="leise">Angefragt – die Heftcrew fotografiert es; danach kommt eine Mail mit dem Link zum Nachtragen.</p>
+  {% else %}
+  <form method="post" action="{{ pfad }}/konto/heftdienst/bitte" class="inline">
+    {{ versteckt() }}
+    <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+    <input type="hidden" name="fach" value="{{ fach.id }}">
+    <input type="hidden" name="tag" value="{{ info.tag.isoformat() }}">
+    <button type="submit" class="klein">Gefehlt? Bitte fotografieren</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+{% else %}
+<nav class="tag-nav">
+  {% if seite.vorher %}<a href="{{ basis }}/{{ klasse.ordner }}/{{ fach.id }}/seite/{{ heft.nummer }}/{{ seite.vorher }}">‹ S. {{ seite.vorher }}</a>{% else %}<span></span>{% endif %}
+  {% if seite.nachher %}<a href="{{ basis }}/{{ klasse.ordner }}/{{ fach.id }}/seite/{{ heft.nummer }}/{{ seite.nachher }}">S. {{ seite.nachher }} ›</a>{% endif %}
+</nav>
+{{ stelle_block(seite.eintrag, False) }}
+{% endif %}
+{% endblock %}

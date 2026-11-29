@@ -1,0 +1,55 @@
+{% extends "basis.html" %}
+{# „Nachtragen“: the child copies into the own notebook – „Abschreiben“ is the
+   moderators' work in the account (27.11.2026) #}
+{% block titel %}Zum Nachtragen – Klasse {{ klasse.name }}{% endblock %}
+{% block kopf %}Zum Nachtragen ins Heft{% endblock %}
+{% block pfad %}<a href="{{ basis }}/{{ klasse.ordner }}/">Klasse {{ klasse.name }}</a> ›
+  <a href="{{ basis }}/{{ klasse.ordner }}/zeitraum?von={{ von.isoformat() }}&amp;bis={{ bis.isoformat() }}">Was war wann?</a>{% endblock %}
+{% block unter %}<p class="unter">{% if von == bis %}{{ von|tag_de }}{% else %}{{ von|datum_de }} bis {{ bis|datum_de }}{% endif %}</p>{% endblock %}
+{% block inhalt %}
+<style>
+  /* quiet, like a notebook page: entry after entry, no cards; on paper
+     without the blue head, the links and the footer */
+  .abschrift { break-inside: avoid; margin: 0 0 22px; }
+  .abschrift h3 { margin: 0 0 2px; font-size: 1.15rem; }
+  .abschrift .woher { margin: 0 0 8px; }
+  /* headings inside an entry smaller than the notebook headings */
+  .abschrift .text h2, .abschrift .text h3 { font-size: 1.05rem; color: var(--text);
+                                             margin: 14px 0 4px; }
+  @media print {
+    header, footer, nav, .nur-bildschirm { display: none !important; }
+    body { background: #fff; color: #000; }
+    .kasten { border: 0; padding: 0; background: none; }
+    h2 { break-after: avoid; }
+  }
+</style>
+<p class="leise nur-bildschirm">Am Handy oder Tablet neben das Heft legen – oder drucken
+  (im Browser „Drucken“). Lernkarten und Fotos stehen auf der Seite des Eintrags.</p>
+<p class="nur-bildschirm nur-browser"><a class="knopf" href="{{ basis }}/{{ klasse.ordner }}/zeitraum.pdf?von={{ von.isoformat() }}&amp;bis={{ bis.isoformat() }}{{ auswahl }}">Als PDF herunterladen</a></p>
+{% if meldung %}<div class="kasten meldung hinweis nur-bildschirm">{{ meldung }}</div>{% endif %}
+{# notebook by notebook – one after the other into its notebook #}
+{% for heft, liste in hefte.items() %}
+<h2>{{ heft }}</h2>
+{% for tag, wie, d, text, hinweise in liste %}
+<div class="abschrift">
+  <h3>{{ d.titel }}</h3>
+  <p class="leise woher">{{ tag|tag_de }}
+    {%- if d.heftseite %} · S. {{ d.heftseite }}{% endif %}
+    {%- if wie != "im Unterricht" %} · {{ wie }}{% endif %}</p>
+  {% if text %}<div class="kasten text">{{ text | safe }}</div>{% endif %}
+  {% if d.vokabeln %}
+  <div class="tabelle">
+  <table>
+    <thead><tr><th>{{ d.vokabeln[0].sprache or "Fremdsprache" }}</th><th>Deutsch</th>
+      {% if hinweise %}<th>Hinweis</th>{% endif %}</tr></thead>
+    <tbody>{% for v in d.vokabeln %}<tr><td>{{ v.fremd }}</td><td>{{ v.deutsch }}</td>
+      {% if hinweise %}<td>{{ v.hinweis or "" }}</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<div class="kasten">In dieser Zeit ist nichts Neues dazugekommen.</div>
+{% endfor %}
+{% endblock %}

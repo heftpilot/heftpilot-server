@@ -1,0 +1,44 @@
+{% extends "basis.html" %}
+{% block titel %}Freigeben{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block unter %}<p class="unter">Abschriften aus dem KI-Programm der Moderatoren – prüfen und freigeben</p>{% endblock %}
+{% macro zeile(e, von, ordner) %}
+  <div class="zeile">
+    <span><a href="{{ pfad }}/konto/entwuerfe/{{ e.id }}">{{ e|entwurf_titel }}</a>
+      <span class="leise">{{ e.pfad }}</span>
+      {% if e.status == "offen" %}<b>offen</b>{% elif e.status == "freigegeben" %}freigegeben{% if e.ohne_zweite_pruefung %} (ohne zweite Prüfung){% endif %}{% else %}verworfen{% endif %}{% if not e.scans %} · <b>kein Foto</b>{% endif %}<br>
+      <span class="leise">{{ "Änderung" if e.basis_version else "neu" }} ·
+        {{ e.geaendert|zeit("%d.%m.%Y %H:%M") }} · von {{ von }}</span></span>
+    {# shortcut to the editor (photos, prompt for an AI program): an open
+       draft goes on, an approved one opens its entry #}
+    {% if e.status == "offen" %}
+    <span class="aktionen"><a class="leise" href="{{ pfad }}/konto/bearbeiten/?klasse={{ ordner }}&amp;entwurf={{ e.id }}">bearbeiten</a></span>
+    {% elif e.status == "freigegeben" %}
+    <span class="aktionen"><a class="leise" href="{{ pfad }}/konto/bearbeiten/?klasse={{ ordner }}&amp;pfad={{ e.pfad|urlencode }}">bearbeiten</a></span>
+    {% endif %}
+  </div>
+{% endmacro %}
+{% block inhalt %}
+{% with schritt = 4 %}{% include "_schritte.html" %}{% endwith %}
+{% for g in klassen %}
+<h2>{{ g.klasse|klassenname }}
+  {% if g.faecher %}<span class="leise">· {{ a("deine", "Ihre") }} Fächer: {{ g.faecher }}</span>{% else %}
+  <a class="leise" href="{{ pfad }}/konto/entwuerfe/papierkorb?klasse={{ g.klasse.ordner }}">Papierkorb ({{ g.papierkorb }})</a>{% endif %}</h2>
+{% if g.offen|length > 1 %}
+<p><a class="knopf" href="{{ pfad }}/konto/entwuerfe/alle?klasse={{ g.klasse.ordner }}">Alle {{ g.offen|length }} auf einmal prüfen und freigeben</a></p>
+{% endif %}
+<div class="kasten">
+  {% for e, von in g.offen %}{{ zeile(e, von, g.klasse.ordner) }}{% else %}
+  <p class="leise">Keine offenen Entwürfe. Sie entstehen beim Abschreiben im Browser oder im
+    verbundenen KI-Programm.</p>
+  {% endfor %}
+</div>
+{% if g.erledigt %}
+<details class="bereich">
+  <summary><span class="name">Freigegeben und verworfen</span>
+    <span class="marken"><span class="etikett">{{ g.erledigt|length }}</span></span></summary>
+  {% for e, von in g.erledigt %}{{ zeile(e, von, g.klasse.ordner) }}{% endfor %}
+</details>
+{% endif %}
+{% endfor %}
+{% endblock %}

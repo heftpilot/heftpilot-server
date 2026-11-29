@@ -1,0 +1,59 @@
+{% extends "basis.html" %}
+{% block titel %}KI-Programm verbinden{% endblock %}
+{% block unter %}<p class="unter">Heftpilot als Connector in Claude oder einem anderen KI-Programm</p>{% endblock %}
+{% block inhalt %}
+<div class="kasten">
+  <p>Moderatoren können ihr eigenes KI-Programm mit Heftpilot verbinden. Es liest dann die Fotos
+    der Klasse, schreibt sie ab und legt Entwürfe an – freigeben kann nur ein Mensch im Browser.
+    Dafür bekommt das Programm diese Adresse:</p>
+  <p><code>{{ mcp_adresse }}</code></p>
+  <p class="leise">Die Adresse ist für das KI-Programm gedacht. Im Browser geöffnet, landet man
+    auf dieser Seite.</p>
+  {% if angemeldet and not darf %}
+  <p class="meldung hinweis">Mit diesem Konto geht das noch nicht: Verbinden können nur
+    Moderatoren einer Klasse.</p>
+  {% endif %}
+</div>
+
+<h2 id="claude">In Claude (claude.ai)</h2>
+<div class="kasten">
+  <ol>
+    <li>Im Browser auf <b>claude.ai</b> unter <b>Einstellungen → Connectors</b>
+      <b>„Benutzerdefinierten Connector hinzufügen“</b> wählen (englisch: Settings → Connectors →
+      Add custom connector).</li>
+    <li>Name: <b>Heftpilot</b>, Adresse (Remote MCP server URL): <code>{{ mcp_adresse }}</code> –
+      weitere Angaben (OAuth Client ID und Secret) bleiben leer. Hinzufügen.</li>
+    <li>Beim Connector auf <b>Verbinden</b> (Connect) tippen. Es öffnet sich die
+      Heftpilot-Anmeldung: Mailadresse des Moderator-Kontos eingeben und den <b>Code aus der
+      Mail</b> in genau diesem Fenster eintragen. Den Link aus der Mail in einem anderen Browser
+      zu öffnen meldet nur eingeschränkt an – dann fehlt die Zustimmung.</li>
+    <li>Auf der Heftpilot-Seite zustimmen. Danach geht es zurück zu Claude; Heftpilot schickt
+      eine Mail, dass ein KI-Programm verbunden ist.</li>
+    <li>Im Chat über das Werkzeug-Menü (<b>+</b> bzw. „Suchen und Tools“) den Connector
+      Heftpilot einschalten und z. B. schreiben: <i>„Schreib die offenen Scans der Klasse ab.“</i></li>
+  </ol>
+  <p class="leise">In der Claude-App auf dem Handy erscheint der Connector, sobald er im Browser
+    hinzugefügt ist. Bei einem Team- oder Firmenkonto von Claude fügt ihn unter Umständen erst
+    ein Administrator der Organisation hinzu; verbinden muss sich danach jede Person selbst.</p>
+</div>
+
+<h2 id="neu">Neu verbinden</h2>
+<div class="kasten">
+  <p>Nach einem Wechsel des Kontos (andere Mailadresse), nach „trennen“ unter „Mein Konto → KI-Programme“
+    oder wenn Claude „Authentication required“ meldet: in Claude beim Connector Heftpilot
+    <b>trennen</b> (Disconnect) und wieder <b>verbinden</b>, dann wie oben anmelden und zustimmen.</p>
+</div>
+
+<h2 id="andere">Andere KI-Programme</h2>
+<div class="kasten">
+  <p>Jedes Programm, das entfernte MCP-Server mit Anmeldung (OAuth) unterstützt, geht genauso:
+    Adresse eintragen, verbinden, bei Heftpilot anmelden und zustimmen. Welches Programm und
+    welcher Anbieter, entscheidet jede Person selbst; Heftpilot sieht die Unterhaltung nicht, nur
+    die Aufrufe der Werkzeuge. Bitte dem Programm keine Namen oder Fotos von Kindern zeigen.</p>
+</div>
+{% if angemeldet %}
+<p><a href="{{ pfad }}/konto/?ki=1#ki">Zurück zu Mein Konto → KI-Programme</a></p>
+{% else %}
+<p><a href="{{ pfad }}/konto/anmelden">Anmelden</a></p>
+{% endif %}
+{% endblock %}

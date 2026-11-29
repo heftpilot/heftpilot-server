@@ -1,0 +1,8 @@
+{# Upload: the teacher of the subject sees the photos too (default yes) –
+   short at the checkbox, the details folded. Needs [lehr_text]: the subject(s). #}
+<input type="hidden" name="lehrkraft_gefragt" value="ja">
+<label class="haken"><input type="checkbox" name="fuer_lehrkraft" value="ja" checked>
+  <span>Auch die Lehrkraft des Fachs ({{ lehr_text }}) sieht die Fotos.</span></label>
+<details class="mehr"><summary>Mehr dazu</summary>
+  <p>Sie sieht sie nur zum Abgleich mit der Abschrift und ohne zu sehen, wer hochgeladen hat.
+    Lässt sich je Foto später ändern.</p></details>

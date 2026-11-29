@@ -1,0 +1,8 @@
+{% extends "basis.html" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block inhalt %}
+<div class="kasten schmal">{{ meldung }}
+  {% if anmelden %}<p><a class="knopf" href="{{ anmelden }}">Anmelden</a></p>
+  {% elif zur_uebersicht %}<p><a class="knopf" href="{{ pfad }}/konto/">Zur Übersicht</a></p>{% endif %}
+</div>
+{% endblock %}

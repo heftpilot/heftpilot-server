@@ -1,0 +1,18 @@
+{% extends "basis.html" %}
+{% block titel %}Favoriten{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block inhalt %}
+<form class="kasten schmal" method="post" action="{{ pfad }}/konto/favoriten">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p>Was {{ a("du oft brauchst", "Sie oft brauchen") }}, steht in der Übersicht oben; alles andere liegt zugeklappt unter
+    „Alle Funktionen“. Gilt für alle {{ a("deine", "Ihre") }} Klassen. Nichts angehakt: alles wie bisher.</p>
+  {% for g, liste in gruppen if liste %}
+  <p class="gruppe">{{ g }}</p>
+  {% for t in liste %}
+  <label class="haken"><input type="checkbox" name="f_{{ t.schluessel }}" value="1"{% if t.an %} checked{% endif %}>
+    <span><b>{{ t.titel }}</b><br><span class="leise">{{ t.text }}</span></span></label>
+  {% endfor %}
+  {% endfor %}
+  <button type="submit">Speichern</button>
+</form>
+{% endblock %}

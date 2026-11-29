@@ -1,0 +1,42 @@
+{% extends "basis.html" %}
+{% block titel %}Umfrage{% endblock %}
+{% block unter %}<p class="unter">{{ rolle_text }} · <a href="{{ pfad }}/konto/umfrage">ändern</a></p>{% endblock %}
+{% block inhalt %}
+<form method="post" action="{{ pfad }}/konto/umfrage/fragen" class="schmal">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="rolle" value="{{ rolle }}">
+  <p class="leise">Keine Frage ist Pflicht – lassen Sie einfach aus, was nicht passt.</p>
+  {% for block, fragen in bloecke %}
+  <h2>{{ block }}</h2>
+  {% if block == "Unterstützung" %}<p>{{ unterstuetzung_text }}</p>{% endif %}
+  {% for f in fragen %}
+  <div class="kasten">
+    <fieldset style="border: none; margin: 0; padding: 0">
+      <legend><b>{{ f.text }}</b></legend>
+      {% if f.hinweis %}<p class="leise">{{ f.hinweis }}</p>{% endif %}
+      {% if f.art == "einfach" %}
+        {% for wert, text in f.optionen %}
+        <label class="haken"><input type="radio" name="{{ f.schluessel }}" value="{{ wert }}"> {{ text }}</label>
+        {% endfor %}
+      {% elif f.art == "mehrfach" %}
+        {% for wert, text in f.optionen %}
+        <label class="haken"><input type="checkbox" name="{{ f.schluessel }}" value="{{ wert }}"> {{ text }}</label>
+        {% endfor %}
+      {% elif f.art == "skala" %}
+        <div class="haken-liste">
+        {% for i in range(1, 6) %}
+        <label class="haken"><input type="radio" name="{{ f.schluessel }}" value="{{ i }}"> {{ i }}</label>
+        {% endfor %}
+        </div>
+      {% elif f.zeile %}
+        <input type="text" name="{{ f.schluessel }}" maxlength="200" style="font-family: inherit">
+      {% else %}
+        <textarea name="{{ f.schluessel }}" rows="4" maxlength="1000" style="font-family: inherit"></textarea>
+      {% endif %}
+    </fieldset>
+  </div>
+  {% endfor %}
+  {% endfor %}
+  <button type="submit">Absenden</button>
+</form>
+{% endblock %}

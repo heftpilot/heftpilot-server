@@ -1,0 +1,126 @@
+{% extends "basis.html" %}
+{% block titel %}Videos und Medien – Klasse {{ klasse.name }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a> ›
+  <a href="{{ pfad }}/konto/scans/hefte?klasse={{ klasse.ordner }}">Hefte</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }} · Erklärvideos und Medien je Fach</p>{% endblock %}
+{% block inhalt %}
+{% set basis_weg = pfad ~ "/konto/videos/?klasse=" ~ klasse.ordner %}
+<details class="bereich">
+  <summary><span class="name">So funktioniert es</span></summary>
+  <div class="kasten">
+  <p>Je Fach legen die Moderatoren fest, aus welchen YouTube-Kanälen die KI Erklärvideos vorschlägt – der
+    erste ist der Hauptkanal, den die Kinder wiedererkennen; die weiteren nur für Themen, die der
+    vorige nicht hat. Ein Video kommt in die Liste, sobald ein Eintrag mit ihm freigegeben ist;
+    die KI nimmt zuerst Videos aus der Liste.</p>
+  <p>Die <b>Medien der Klasse</b> sind Bilder, Töne und kurze Videos von Wikimedia Commons oder
+    selbst gemacht, die an Karten hängen. Neue sind vorgemerkt, bis ein Eintrag mit ihnen
+    freigegeben ist; ungenutzte verschwinden nach 30 Tagen von selbst. Alles gehört zur Klasse
+    und geht ins nächste Schuljahr mit.</p>
+  </div>
+</details>
+
+{# filter: all subjects, or only the media no entry uses #}
+<nav class="wege">
+  {% if nur_ungenutzt %}<a href="{{ basis_weg }}">Alle Fächer</a>
+  <span class="aktiv" aria-current="page">Nur ungenutzte Medien ({{ alle_ungenutzt }})</span>
+  {% else %}<span class="aktiv" aria-current="page">Alle Fächer</span>
+  <a href="{{ basis_weg }}&amp;nur=ungenutzt"{% if alle_ungenutzt %} class="offen"{% endif %}>Nur ungenutzte Medien ({{ alle_ungenutzt }})</a>{% endif %}
+</nav>
+{% if nur_ungenutzt and alle_ungenutzt %}
+<form class="kasten schmal" method="post" action="{{ pfad }}/konto/videos/">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+  <label class="haken"><input type="checkbox" name="bestaetigt" value="ja">
+    Alle {{ alle_ungenutzt }} ungenutzten Medien löschen (sie stehen in keinem Eintrag)</label>
+  <button type="submit" name="aktion" value="ungenutzte_entfernen" class="leise">Alle löschen</button>
+</form>
+{% endif %}
+
+{% macro meldungen_hier(fach_id) %}
+{% if offen == fach_id %}{% for m in vor_ort %}<div class="kasten meldung {{ m[0] }}" role="status">{{ m[1] }}</div>{% endfor %}{% endif %}
+{% endmacro %}
+
+{% for x in faecher %}
+{% set f = x.fach.id %}
+<details class="bereich" id="fach-{{ f }}"{% if offen == f or nur_ungenutzt %} open{% endif %}>
+  <summary><span class="name">{{ x.fach.name }}</span>
+    <span class="leise">· {{ x.kanaele|length }} Kanal{% if x.kanaele|length != 1 %}e{% endif %} ·
+      {{ x.videos|length }} Video{% if x.videos|length != 1 %}s{% endif %} ·
+      {{ x.anzahl_medien }} Medi{% if x.anzahl_medien == 1 %}um{% else %}en{% endif %}{% if x.ungenutzt %}, {{ x.ungenutzt }} ungenutzt{% endif %}</span></summary>
+  {{ meldungen_hier(f) }}
+
+  {% if not nur_ungenutzt %}
+  <div class="kasten">
+    <h3>Videokanäle</h3>
+    <form method="post" action="{{ pfad }}/konto/videos/" class="schmal">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="fach" value="{{ f }}">
+      <label for="kanaele-{{ f }}">Kanäle, einer je Zeile, in Rangfolge (Namen wie auf YouTube, höchstens {{ max_kanaele }})</label>
+      <textarea id="kanaele-{{ f }}" name="kanaele" rows="3">{{ x.kanaele|join("\n") }}</textarea>
+      <button type="submit">Kanäle speichern</button>
+    </form>
+    {% if x.videos %}
+    <div class="tabelle" id="videos-{{ f }}"><table>
+      <thead><tr><th>Thema</th><th>Video</th><th>Kanal</th><th>geprüft</th><th></th></tr></thead>
+      <tbody>
+      {% for v in x.videos %}
+      <tr><td>{{ v.thema }}</td>
+        <td><a href="https://www.youtube.com/watch?v={{ v.youtube_id }}" rel="noopener noreferrer" target="_blank">{{ v.titel }}</a></td>
+        <td>{{ v.kanal }}</td>
+        <td>{{ v.geprueft_am|zeit("%d.%m.%Y") }}{% if v.jahrgang %} · Kl. {{ v.jahrgang }}{% endif %}</td>
+        <td><form method="post" action="{{ pfad }}/konto/videos/">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+          <input type="hidden" name="fach" value="{{ f }}">
+          <input type="hidden" name="anker" value="videos-{{ f }}">
+          <input type="hidden" name="video" value="{{ v.youtube_id }}">
+          <button type="submit" name="aktion" value="entfernen" class="klein leise">entfernen</button>
+        </form></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="leise">Noch keine Videos – sie kommen mit der Freigabe eines Eintrags mit Video dazu.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if x.medien %}
+  <details class="bereich" id="medien-{{ f }}"{% if offen == f or nur_ungenutzt %} open{% endif %}>
+    <summary><span class="name">{% if nur_ungenutzt %}Ungenutzte Medien{% else %}Medien der Klasse{% endif %}</span>
+      <span class="leise">· {{ x.medien|length }}</span></summary>
+    <div class="karten">
+    {% for m, benutzt in x.medien %}
+    {% set url = pfad ~ "/konto/videos/medium/" ~ m.id %}
+    {# after deleting, the page goes on at the next card (or the list) #}
+    {% set naechste = x.medien[loop.index] if not loop.last else (x.medien[loop.index0 - 1] if not loop.first else None) %}
+    <div class="kasten karte" id="m-{{ m.id }}">
+      <div class="frage">{{ m.name }} <span class="leise">· {{ {"vorgemerkt": "neu, noch nicht freigegeben", "frei": "freigegeben", "umwandeln": "wird umgewandelt", "fehler": "Fehler"}[m.stand] }}</span></div>
+      {% if m.sha256 %}<div class="medium">
+        {% if m.art == "bild" %}<img src="{{ url }}" alt="{{ m.name }}" loading="lazy">
+        {% elif m.art == "ton" %}<audio controls preload="none" src="{{ url }}"></audio>
+        {% else %}<video controls preload="none" playsinline src="{{ url }}"></video>{% endif %}
+      </div>{% endif %}
+      {% if m.fehler %}<p class="leise">{{ m.fehler }}</p>{% endif %}
+      <div class="quelle">Quelle: {{ m.quelle }}{% if m.groesse %} · {{ (m.groesse / 1024)|round|int }} KB{% endif %}{% if m.ablage == "server" %} · auf dem Server{% endif %}</div>
+      <div class="quelle">{% if benutzt %}in: {{ benutzt|join(", ") }}{% else %}in keinem Eintrag{% endif %}</div>
+      {% if not benutzt %}<form method="post" action="{{ pfad }}/konto/videos/">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+        <input type="hidden" name="fach" value="{{ f }}">
+        {% if nur_ungenutzt %}<input type="hidden" name="nur" value="ungenutzt">{% endif %}
+        <input type="hidden" name="anker" value="{{ ('m-' ~ naechste[0].id) if naechste else ('fach-' ~ f) }}">
+        <input type="hidden" name="medium" value="{{ m.id }}">
+        <button type="submit" name="aktion" value="medium_entfernen" class="klein leise">löschen</button>
+      </form>{% endif %}
+    </div>
+    {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+</details>
+{% else %}
+<p class="leise">{% if nur_ungenutzt %}Keine ungenutzten Medien – alles steht in Einträgen.{% else %}Die Klasse hat noch keine Fächer mit Heft oder Einträgen.{% endif %}</p>
+{% endfor %}
+{% endblock %}

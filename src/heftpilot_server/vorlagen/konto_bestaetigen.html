@@ -1,0 +1,23 @@
+{% extends "basis.html" %}
+{% block titel %}Browser bestätigen{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block inhalt %}
+<div class="kasten schmal">
+  {% if app_sitzung %}
+  {# signed in by the app with its access (app_anmeldung.py, 27.11.2026) #}
+  <p>Die App hat {{ a("dich", "Sie") }} angemeldet. Für Moderator-Funktionen – Freigeben, Einladen,
+    Löschen – {{ a("bestätigst du", "bestätigen Sie") }} dieses Gerät einmal mit einem Code aus einer Mail. Danach
+    ist es dauerhaft freigeschaltet, auch wenn die App {{ a("dich", "Sie") }} am nächsten Tag neu anmeldet.</p>
+  {% else %}
+  <p>{{ a("Du bist", "Sie sind") }} in diesem Browser eingeschränkt angemeldet, weil der Anmelde-Link in einem
+    anderen Browser angefordert wurde. Für Scans, Entwürfe und das Verbinden eines
+    KI-Programms {{ a("bestätigst du", "bestätigen Sie") }} diesen Browser einmal.</p>
+  {% endif %}
+  <form method="post" action="{{ pfad }}/konto/bestaetigen">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Bestätigungs-Mail an {{ person.email }} schicken</button>
+  </form>
+  <p class="leise">In der Mail stehen ein Link und ein Code. {{ a("Gib den Code hier ein oder öffne", "Geben Sie den Code hier ein oder öffnen Sie") }}
+    den Link in diesem Browser – danach ist er voll freigeschaltet.</p>
+</div>
+{% endblock %}

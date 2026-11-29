@@ -1,0 +1,8 @@
+{% extends "basis.html" %}
+{% block titel %}Aufbau einer Abschrift{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a> ›
+  <a href="{{ pfad }}/konto/entwuerfe/">Freigeben</a>{% endblock %}
+{% block unter %}<p class="unter">Wie die Textdatei im Editor aufgebaut ist und was die App daraus macht</p>{% endblock %}
+{% block inhalt %}
+{% include "_hilfe_inhalt.html" %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "basis.html" %}
+{% block titel %}Konto löschen{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block inhalt %}
+<div class="kasten schmal">
+  <p>Soll das Konto <b>{{ person.email }}</b> wirklich gelöscht werden? Alle Anmeldungen
+    und Einstellungen sind danach weg. Das lässt sich nicht rückgängig machen.</p>
+  <form method="post" action="{{ pfad }}/konto/loeschen">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="bestaetigt" value="ja">
+    <button type="submit" class="gefahr">Ja, Konto löschen</button>
+  </form>
+</div>
+{% endblock %}

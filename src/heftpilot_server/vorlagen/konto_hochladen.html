@@ -1,0 +1,32 @@
+{% extends "basis.html" %}
+{% block titel %}Heftseiten für die Klasse {{ klasse.name }} hochladen{% endblock %}
+{% block unter %}<p class="unter"><b>{{ klasse|klassenname }}</b> · Link von {{ von }}, gilt bis
+  {{ bis|zeit("%H:%M") }} Uhr</p>{% endblock %}
+{% block inhalt %}
+{% if demo %}
+<div class="kasten meldung hinweis"><b>Das ist die Demo-Klasse</b> zum Ausprobieren. Echte
+  Heftseiten gehören in die Klasse {{ a("deines", "Ihres") }} Kindes.</div>
+{% endif %}
+
+<div class="kasten schmal">
+  <form method="post" action="{{ pfad }}/konto/hochladen/{{ token }}" enctype="multipart/form-data">
+    <label for="heft">Heft</label>
+    <select id="heft" name="heft" required>
+      <option value=""{% if not vorbelegt %} selected{% endif %} disabled>– bitte wählen –</option>
+      {% for fach, liste in auswahl %}{% for wert, name in liste %}
+      <option value="{{ wert }}"{% if wert == vorbelegt %} selected{% endif %}>{{ fach }} – {{ name }}</option>
+      {% endfor %}{% endfor %}
+    </select>
+    {% with feld_id = "dateien", titel = None %}{% include "_fotos_waehlen.html" %}{% endwith %}
+    <p class="leise">JPG, PNG, WebP oder PDF, bis {{ max_mb }} MB je Datei, {{ max_dateien }} auf
+      einmal. Namensfeld und Umschlag bitte nicht mitfotografieren; Standort und andere
+      Kameradaten entfernt Heftpilot.</p>
+    {% set feld_id = "vorschlag" %}{% include "_datum_vorschlag.html" %}
+    {% set feld_id = "seite-vorschlag" %}{% include "_seite_vorschlag.html" %}
+    {% include "_zustimmung.html" %}
+    <button type="submit">In Klasse {{ klasse.name }} hochladen</button>
+  </form>
+</div>
+<p class="leise">Danach im KI-Programm weitermachen, z. B. „schreib die neuen Scans ab“.
+  Den Link nicht weitergeben – wer ihn hat, kann bis zum Ablauf hochladen.</p>
+{% endblock %}

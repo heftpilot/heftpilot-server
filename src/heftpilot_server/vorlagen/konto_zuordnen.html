@@ -1,0 +1,45 @@
+{% extends "basis.html" %}
+{% block titel %}Zuordnen – {{ heft.fach.name }} {{ heft.name }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a> ›
+  <a href="{{ pfad }}/konto/scans/hefte/{{ heft.id }}">{{ heft.fach.name }} – {{ heft.name }}</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }} · {{ liste|length }} Foto{% if liste|length != 1 %}s{% endif %} noch ohne {{ "Seitenzahl" if heft.ordnung == "seite" else "Datum" }}</p>{% endblock %}
+{% block inhalt %}
+{% with schritt = 2 %}{% include "_schritte.html" %}{% endwith %}
+{% if liste %}
+<p class="leise">Je Foto {{ "die Seitenzahl im Heft" if heft.ordnung == "seite" else "das Datum des Eintrags" }}
+  eintragen, dann unten einmal speichern. Leer gelassene Fotos bleiben für später. Mehrere
+  Fotos mit {{ "derselben Seite" if heft.ordnung == "seite" else "demselben Datum" }} werden
+  Teile eines Eintrags in dieser Reihenfolge; Feinheiten (Teil, neuer Stand) auf der Seite
+  des Scans.</p>
+<form method="post" action="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/zuordnen">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for x in liste %}
+  {% if loop.first or loop.previtem.original_id != x.original_id %}
+  {% if fenster.get(x.original_id) %}<p class="leise">{{ fenster[x.original_id] }}{% if x.original.heft_unklar %} · Heft unklar – <a href="{{ pfad }}/konto/scans/{{ x.original_id }}">bestätigen oder verschieben</a>{% endif %}</p>
+  {% elif x.original.heft_unklar %}<p class="leise">Heft unklar – <a href="{{ pfad }}/konto/scans/{{ x.original_id }}">bestätigen oder verschieben</a></p>{% endif %}
+  {% endif %}
+  <div class="kasten zuordnen" id="foto-{{ x.id }}">
+    <a href="{{ pfad }}/konto/scans/seite/{{ x.id }}/gross" title="Antippen zum Vergrößern"><img
+      {% if loop.index > 2 %}loading="lazy" {% endif %}src="{{ pfad }}/konto/scans/seite/{{ x.id }}/bild" alt="Foto {{ loop.index }}"></a>
+    <p class="leise">{{ x.original.dateiname or "Foto" }}{% if (x.original.seiten or 1) > 1 %}, Seite {{ x.nr }}{% endif %}
+      · hochgeladen {{ x.original.hochgeladen|zeit("%d.%m.%Y", "?") }}
+      · <a href="{{ pfad }}/konto/scans/{{ x.original_id }}#seite-{{ x.nr }}">zum Foto</a></p>
+    {% if heft.ordnung == "seite" %}
+    {% set vorschlag = (x.original.seite_vorschlag + x.nr - 1) if x.original.seite_vorschlag else '' %}
+    <label for="s-{{ x.id }}">Seite im Heft{% if x.original.seite_vorschlag %} <span class="leise">(beim Hochladen angegeben)</span>{% endif %}</label>
+    <input id="s-{{ x.id }}" type="number" name="s_{{ x.id }}" min="1" max="999" inputmode="numeric"
+           value="{{ werte.get(x.id|string, vorschlag) }}">
+    {% else %}
+    <label for="s-{{ x.id }}">Datum des Eintrags{% if x.original.datum_vorschlag %} <span class="leise">(beim Hochladen angegeben: {{ x.original.datum_vorschlag.strftime("%d.%m.") }})</span>{% endif %}</label>
+    <input id="s-{{ x.id }}" type="date" name="s_{{ x.id }}" value="{{ werte.get(x.id|string, '') }}">
+    {% endif %}
+  </div>
+  {% endfor %}
+  {# sticky (27.11.2026): with many photos the button was far below #}
+  <div class="aktionsleiste"><button type="submit">Zuordnungen speichern</button></div>
+</form>
+{% else %}
+<div class="kasten">Alle Fotos dieses Hefts sind zugeordnet.</div>
+{% endif %}
+<p><a href="{{ pfad }}/konto/scans/hefte/{{ heft.id }}">Zum Heft</a></p>
+{% endblock %}

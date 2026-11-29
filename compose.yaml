@@ -1,0 +1,148 @@
+# Heftpilot-Server (README.md, BETRIEB.md)
+#
+#   docker compose up -d api mcp                Konto, Leseseiten, Pakete (127.0.0.1:8096)
+#                                               und MCP für Moderatoren (127.0.0.1:8097)
+#   docker compose run --rm werkzeug datenbank  Schema anlegen/aktualisieren
+#   docker compose run --rm werkzeug pruefen    Einrichtung prüfen
+#   docker compose --profile postgres up -d postgres
+#                                               PostgreSQL als Container (statt einer
+#                                               vorhandenen PostgreSQL auf dem Server)
+#
+# Alle Dienste mit network_mode: host, sie lauschen nur auf 127.0.0.1; von
+# außen nur über nginx. Zugangsdaten in .env (Vorlage .env.example). Die
+# Ordner auf dem Server lassen sich mit HEFTPILOT_*_HOST in .env verlegen.
+
+services:
+  api:
+    build: .
+    image: heftpilot-server:latest
+    network_mode: host
+    env_file:
+      - .env
+      # SMTP für Anmelde-Links und Hinweise der Elternkonten (Plan-Schritt 18)
+      - path: mail.env
+        required: false
+    environment:
+      TZ: Europe/Berlin
+      HEFTPILOT_LOESCHLISTE: /loeschliste/loeschliste.txt
+    restart: unless-stopped
+    # Fehlerausgaben (keine Zugriffe, --no-access-log) höchstens 3 × 10 MB,
+    # die ältesten fallen weg – eine feste Frist für die Datenschutzerklärung
+    logging: &protokoll
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    volumes:
+      # Löschliste (loeschliste.py): was gelöscht wurde, nur ids – damit es
+      # nach dem Einspielen einer Datenbank-Sicherung gelöscht bleibt;
+      # neben der Datenbank, nicht in ihr; Besitzer uid 1000
+      - ${HEFTPILOT_LOESCHLISTE_HOST:-/srv/heftpilot/loeschliste}:/loeschliste
+      # Klassen-Repos (je Klasse eins, dazu heftpilot-inhalte mit Regeln und
+      # Demo-Klasse) als Klone in einem Ordner; Leseseite: Bilder, Ton und
+      # Videos aus den Paketen liegen dort
+      - ${HEFTPILOT_INHALTE_HOST:-/srv/heftpilot/inhalte}:/inhalte:ro
+      # Klassenordner (Pakete, große Videos, Arbeitsblätter): lesen für
+      # angemeldete Eltern; schreiben nach einer Freigabe (Klassen mit Quelle
+      # db: App-Pakete in <klasse>/pakete und <klasse>/katalog.json)
+      - ${HEFTPILOT_WWW_HOST:-/var/www/heftpilot}:/www
+      # Scan-Archiv der Klassen (Heftseiten, die Eltern hochladen): außerhalb
+      # des Webordners, Besitzer uid 1000; gehört ins Backup
+      - ${HEFTPILOT_SCANS_HOST:-/srv/heftpilot/scans}:/scans
+      # Medienablage der Klassen (Bilder, Ton, Videos für Karten, medien.py):
+      # Besitzer uid 1000; gehört ins Backup (verschlüsselt, eigene Fotos)
+      - ${HEFTPILOT_MEDIEN_HOST:-/srv/heftpilot/medien}:/medien
+      # App-Zugang je Familie (19a M4b): steht nur in der Datenbank, nginx
+      # fragt für jede Anfrage /intern/zugang (auth_request); eingeschaltet
+      # wird die Kachel mit HEFTPILOT_APP_ZUGANG=true in .env
+
+  # MCP für Moderatoren (Plan-Schritt 19c): eigenes KI-Programm (Claude)
+  # verbinden, https://www.heftpilot.de/mcp. Heftpilot ist selbst der
+  # OAuth-Server, zugestimmt wird auf der Konto-Seite (api). nginx leitet
+  # /mcp, /authorize, /token, /register, /revoke und /.well-known/oauth-*
+  # auf 127.0.0.1:8097. Liest das Klassen-Repo für Regeln und Prüfung.
+  mcp:
+    image: heftpilot-server:latest
+    network_mode: host
+    env_file:
+      - .env
+      # SMTP: einladen, hervorhebung_* und Entwürfe schicken Mails wie die api
+      # (23.11.2026: ohne kam eine Einladung über MCP nie an)
+      - path: mail.env
+        required: false
+    environment:
+      TZ: Europe/Berlin
+    restart: unless-stopped
+    logging: *protokoll
+    command: ["uvicorn", "--factory", "heftpilot_server.mcp_dienst:app_bauen",
+              "--host", "127.0.0.1", "--port", "8097",
+              "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1", "--no-access-log"]
+    volumes:
+      - ${HEFTPILOT_INHALTE_HOST:-/srv/heftpilot/inhalte}:/inhalte:ro
+      # Scans nur lesen (Werkzeuge scans, scan_ansehen)
+      - ${HEFTPILOT_SCANS_HOST:-/srv/heftpilot/scans}:/scans:ro
+      # Medienablage schreiben (Werkzeug medium_holen holt Dateien von Commons)
+      - ${HEFTPILOT_MEDIEN_HOST:-/srv/heftpilot/medien}:/medien
+      # Klassenordner schreiben: App-Pakete nach hervorhebung_setzen/_entfernen
+      # neu bauen (wie die Seite „Hervorheben“ in der api)
+      - ${HEFTPILOT_WWW_HOST:-/var/www/heftpilot}:/www
+
+  werkzeug:
+    image: heftpilot-server:latest
+    network_mode: host
+    env_file:
+      - .env
+      # SMTP-Zugang (mail.env, Vorlage mail.env.example); fehlt die Datei,
+      # gibt es keine Mails
+      - path: mail.env
+        required: false
+    environment:
+      TZ: Europe/Berlin
+      # Push des Spiegels mit dem Deploy-Key (nur für dieses Repo freigegeben)
+      GIT_SSH_COMMAND: "ssh -i /spiegel-ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/spiegel-ssh/known_hosts"
+      HEFTPILOT_LOESCHLISTE: /loeschliste/loeschliste.txt
+    entrypoint: ["heftpilot"]
+    volumes:
+      # Löschliste: fristen löscht Konten und schreibt hinein, loeschliste
+      # anwenden liest sie nach dem Einspielen einer Sicherung
+      - ${HEFTPILOT_LOESCHLISTE_HOST:-/srv/heftpilot/loeschliste}:/loeschliste
+      # Klassen-Repos (Klone), nur lesen
+      - ${HEFTPILOT_INHALTE_HOST:-/srv/heftpilot/inhalte}:/inhalte:ro
+      # Scan-Archiv (heftpilot scans seiten, später scans einlesen)
+      - ${HEFTPILOT_SCANS_HOST:-/srv/heftpilot/scans}:/scans
+      # bauen --veroeffentlichen (Klassen mit Quelle db)
+      - ${HEFTPILOT_WWW_HOST:-/var/www/heftpilot}:/www
+      # Medienablage (medien-uebernehmen, nachtlauf räumt vorgemerkte auf)
+      - ${HEFTPILOT_MEDIEN_HOST:-/srv/heftpilot/medien}:/medien
+      # Dateien zum Einspielen, z. B. die Web-App (heftpilot app-web
+      # /einspielen/app-web.zip), per scp hineinkopiert, nur lesen
+      - ${HEFTPILOT_EINSPIELEN_HOST:-/srv/heftpilot/einspielen}:/einspielen:ro
+      # heftpilot sichern --ziel /export (nächtlich aus dem Sicherungsskript, BETRIEB.md §11)
+      - ${HEFTPILOT_EXPORT_HOST:-/srv/heftpilot/export}:/export
+      # heftpilot spiegeln: beschreibbare Klone der Klassen-Repos (Quelle db)
+      # und der Deploy-Key, der nur in diese Repos schreiben darf
+      - ${HEFTPILOT_SPIEGEL_HOST:-/srv/heftpilot/spiegel}:/spiegel
+      - ${HEFTPILOT_SPIEGEL_SSH_HOST:-/srv/heftpilot/spiegel-ssh}:/spiegel-ssh:ro
+    profiles: ["werkzeug"]
+
+  # PostgreSQL als Container, wenn auf dem Server keine läuft:
+  #   docker compose --profile postgres up -d postgres
+  # In .env: HEFTPILOT_PG_PASSWORT=<passwort> und
+  #   HEFTPILOT_DATENBANK=postgresql+psycopg://heftpilot:<passwort>@127.0.0.1:5432/heftpilot
+  # Daten im Ordner HEFTPILOT_PG_HOST (Vorgabe /srv/heftpilot/postgres). Sichern:
+  #   docker compose exec -T postgres pg_dump -U heftpilot -Fc heftpilot | age -R … > …
+  postgres:
+    image: postgres:16
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: heftpilot
+      POSTGRES_USER: heftpilot
+      # leer: der Container startet nicht (Meldung im Log) – die anderen
+      # Dienste brauchen die Variable nicht
+      POSTGRES_PASSWORD: ${HEFTPILOT_PG_PASSWORT:-}
+    ports:
+      # nur lokal: api, mcp und werkzeug laufen im Host-Netz
+      - "127.0.0.1:${HEFTPILOT_PG_PORT:-5432}:5432"
+    volumes:
+      - ${HEFTPILOT_PG_HOST:-/srv/heftpilot/postgres}:/var/lib/postgresql/data

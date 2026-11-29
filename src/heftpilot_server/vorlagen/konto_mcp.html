@@ -1,0 +1,31 @@
+{% extends "basis.html" %}
+{% block titel %}KI-Programm verbinden{% endblock %}
+{% block inhalt %}
+<div class="kasten schmal">
+  <p><b>{{ name }}</b> möchte mit {{ a("deinem", "Ihrem") }} Konto auf Heftpilot zugreifen
+    <span class="leise">(zurück an {{ ziel }})</span>.</p>
+  <p class="leise">Heftpilot unter dieser Adresse betreibt
+    {{ betreiber or "der Betreiber laut Impressum" }}
+    (<a href="{{ impressum }}" rel="noopener noreferrer">Impressum und Datenschutz</a>).
+    Das KI-Programm und seinen Anbieter {{ a("wählst du", "wählen Sie") }} selbst; Heftpilot sieht
+    {{ a("deine", "Ihre") }} Unterhaltung nicht, nur die Aufrufe der Werkzeuge.</p>
+  <p>Es darf in den Klassen, die {{ a("du moderierst", "Sie moderieren") }}, Einträge und Scans der Klasse lesen,
+    Scans Heftseiten zuordnen, Upload-Links für Scans erzeugen, Abschriften prüfen und
+    als Entwurf speichern:</p>
+  <ul>
+    {% for k in klassen %}<li>{{ k|klassenname }}</li>{% endfor %}
+  </ul>
+  <p class="leise">Veröffentlichen kann das Programm nichts – Entwürfe gibt ein Mensch
+    im Browser frei. Die Scans der Klasse (außer gesperrten) gehen beim Abschreiben an
+    das Programm und damit an dessen Anbieter; bitte darauf keine Namen oder Noten,
+    und dem Programm sonst keine Namen oder Fotos von Kindern zeigen. Nach dem
+    Erlauben kommt eine Mail; die Verbindung {{ a("kannst du jederzeit auf deiner", "können Sie jederzeit auf Ihrer") }}
+    Konto-Seite trennen.</p>
+  <form method="post" action="{{ pfad }}/konto/mcp">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="anfrage" value="{{ token }}">
+    <button type="submit" name="entscheidung" value="erlauben">Erlauben</button>
+    <button type="submit" name="entscheidung" value="ablehnen" class="leise">Ablehnen</button>
+  </form>
+</div>
+{% endblock %}

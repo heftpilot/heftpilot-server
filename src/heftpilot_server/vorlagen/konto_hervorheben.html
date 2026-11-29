@@ -1,0 +1,194 @@
+{% extends "basis.html" %}
+{% block titel %}Wochenplan und Schulaufgaben – {{ klasse|klassenname }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block unter %}<p class="unter">Was die App diese Woche vorschlägt, und vor einer Schulaufgabe, was zu lernen ist – ganz oben in der App, bis zum Datum</p>{% endblock %}
+{% set basis_weg = pfad ~ "/konto/scans/hervorheben?klasse=" ~ klasse.ordner %}
+
+{# topics and entries to tick: topics by notebook, entries by subject (folded),
+   newest first, with when they are in the notebook and whether a plan had
+   them; [mit_vorschlag]: entries of the proposal come ticked, with the reason #}
+{% macro auswahl(mit_vorschlag=false) %}
+  {% if themen_je_heft %}
+  <details class="aktion">
+    <summary>Themen …</summary>
+    {% for h, ts in themen_je_heft %}
+    <p class="leise">{{ h.fach.name }} – {{ h.name }}</p>
+    {% for t in ts %}{% set z = themen_zeitraum.get(t.id) %}<label class="haken"><input type="checkbox" name="thema_{{ t.id }}" value="ja"> {{ anzeige(t) }}{% if z %} <span class="leise">· {% if z[0] %}{{ z[0].strftime("%d.%m.") }}{% if z[1] != z[0] %}–{{ z[1].strftime("%d.%m.") }}{% endif %} · {% endif %}{{ z[2] }} Eintr{{ "ag" if z[2] == 1 else "äge" }}</span>{% endif %}</label>{% endfor %}
+    {% endfor %}
+  </details>
+  {% endif %}
+  {% for fach, liste in je_fach %}
+  {% set vorgeschlagen = mit_vorschlag and (liste | selectattr("dokument.id", "in", vorschlag) | list) %}
+  <details class="aktion"{% if vorgeschlagen %} open{% endif %}>
+    <summary>{{ fach }} <span class="leise">({{ liste | length }}{% if vorgeschlagen %}, {{ vorgeschlagen | length }} vorgeschlagen{% endif %})</span></summary>
+    {% for e in liste %}{% set d = e.dokument %}{% set grund = vorschlag.get(d.id) if mit_vorschlag else none %}
+    <label class="haken"><input type="checkbox" name="dok_{{ d.id }}" value="ja"{% if grund %} checked{% endif %}>
+      <span>{{ d.titel }} <span class="leise">· {{ e.wann }} · {{ e.dran_text }}</span>{% if grund %}<br><span class="leise">Vorschlag: {{ grund }}</span>{% endif %}</span></label>
+    {% endfor %}
+  </details>
+  {% endfor %}
+{% endmacro %}
+
+{# one plan or occasion, folded; open: [offen] #}
+{% macro block(h, offen=false) %}
+{% set vorbei = h.bis < heute %}
+<details class="bereich"{% if offen %} open{% endif %} id="h-{{ h.id }}">
+  <summary><span class="name">{% if h.plan %}Wochenplan: {% endif %}{{ h.anlass }}</span>
+    <span class="leise">– bis {{ h.bis.strftime("%d.%m.%Y") }}{% if vorbei %} (vorbei){% endif %} · {{ h.ziele | length }} {{ "Punkt" if h.ziele | length == 1 else "Punkte" }}</span></summary>
+  <div class="kasten">
+  {% for z in h.ziele %}
+  <div class="zeile">
+    <span>{% if h.plan %}{{ loop.index }}. {% endif %}{% if z.thema %}Thema {{ anzeige(z.thema) }} <span class="leise">({{ z.thema.heft.fach.name }} – {{ z.thema.heft.name }})</span>{% elif z.dokument %}{{ z.dokument.fach.name }}: {{ z.dokument.titel }}{% if z.dokument.status != "freigegeben" %} <span class="leise">(nicht in der App)</span>{% endif %}{% endif %}</span>
+    <form class="inline" method="post" action="{{ pfad }}/konto/scans/hervorheben#h-{{ h.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="id" value="{{ h.id }}">
+      <input type="hidden" name="ziel" value="{{ z.id }}">
+      {% if h.plan and h.ziele | length > 1 %}<span class="pfeile">
+        <button type="submit" class="pfeil leise" name="aktion" value="ziel_hoch" title="nach oben"{% if loop.first %} disabled{% endif %}>↑</button>
+        <button type="submit" class="pfeil leise" name="aktion" value="ziel_runter" title="nach unten"{% if loop.last %} disabled{% endif %}>↓</button>
+      </span>{% endif %}
+      <button type="submit" class="leise" name="aktion" value="ziel_weg">entfernen</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="leise">Noch nichts ausgewählt – ohne Themen oder Einträge erscheint {{ "der Wochenplan" if h.plan else "die Schulaufgabe" }} nicht in der App.</p>
+  {% endfor %}
+  <details class="bereich">
+    <summary><span class="name">Dazunehmen …</span></summary>
+    <form method="post" action="{{ pfad }}/konto/scans/hervorheben" class="schmal">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="id" value="{{ h.id }}">
+      <input type="hidden" name="aktion" value="ziele">
+      {{ auswahl() }}
+      <button type="submit" class="klein">dazunehmen</button>
+    </form>
+  </details>
+  <details class="bereich">
+    <summary><span class="name">Ändern oder löschen …</span></summary>
+    <form method="post" action="{{ pfad }}/konto/scans/hervorheben" class="schmal">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="id" value="{{ h.id }}">
+      <label for="a-{{ h.id }}">Name</label>
+      <input id="a-{{ h.id }}" type="text" name="anlass" value="{{ h.anlass }}" maxlength="80">
+      <label for="b-{{ h.id }}">bis</label>
+      <input id="b-{{ h.id }}" type="date" name="bis" value="{{ h.bis.isoformat() }}" class="kurz">
+      <button type="submit" class="leise" name="aktion" value="aendern">speichern</button>
+      <label class="haken"><input type="checkbox" name="bestaetigt" value="ja"> Ja, das löschen.</label>
+      <button type="submit" class="gefahr klein" name="aktion" value="loeschen">löschen</button>
+    </form>
+  </details>
+  <details class="bereich">
+    <summary><span class="name">Als {{ "neuen Wochenplan" if h.plan else "neue Schulaufgabe/neuen Test" }} kopieren …</span></summary>
+    <form method="post" action="{{ pfad }}/konto/scans/hervorheben" class="schmal">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="id" value="{{ h.id }}">
+      <input type="hidden" name="aktion" value="kopieren">
+      <label for="k-{{ h.id }}">Oben in der App bis (einschließlich)</label>
+      <input id="k-{{ h.id }}" type="date" name="bis" required min="{{ heute.isoformat() }}" class="kurz">
+      <button type="submit" class="klein">kopieren</button>
+      <p class="leise">Gleiche Themen und Einträge in gleicher Reihenfolge; danach lässt sich alles ändern.</p>
+    </form>
+  </details>
+  </div>
+</details>
+{% endmacro %}
+
+{% block inhalt %}
+{% if kein_plan %}<p class="meldung hinweis">{{ kein_plan_text }}</p>{% endif %}
+
+<h2>Wochen</h2>
+<p class="leise">
+  <a href="{{ basis_weg }}&woche={{ versatz - 1 }}">← früher</a>
+  {% if versatz != 0 %} · <a href="{{ basis_weg }}">diese Woche</a>{% endif %}
+  · <a href="{{ basis_weg }}&woche={{ versatz + 1 }}">später →</a></p>
+{% for w in zeitleiste %}
+<details class="bereich"{% if w.jetzt %} open{% endif %} id="kw-{{ w.kw }}">
+  <summary><span class="name">KW {{ w.kw }}{% if w.jetzt %} (diese Woche){% endif %}</span>
+    <span class="leise">{{ w.montag.strftime("%d.%m.") }}–{{ w.freitag.strftime("%d.%m.") }} ·
+    {% if w.plaene %}Wochenplan ✓ {{ w.plaene[0].ziele | length }} Punkte{% if w.weiter %} (läuft bis {{ ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][w.weiter.weekday()] }} {{ w.weiter.strftime("%d.%m.") }}){% endif %}{% elif w.vorbei %}kein Wochenplan{% else %}<b>kein Wochenplan</b>{% endif %}
+    {% for h in w.termine %} · {{ h.anlass }} {{ ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][h.bis.weekday()] }} {{ h.bis.strftime("%d.%m.") }}{% if not h.ziele %} ⚠ noch leer{% endif %}{% endfor %}</span></summary>
+  {% for h in w.plaene %}{{ block(h, w.jetzt) }}{% endfor %}
+  {% for h in w.termine %}{{ block(h) }}{% endfor %}
+  {% if not w.plaene and not w.vorbei %}
+  <div class="kasten schmal">
+    <p>Noch kein Wochenplan für KW {{ w.kw }}.</p>
+    <a class="knopf klein" href="{{ basis_weg }}&woche={{ versatz }}&vorschlag={{ w.montag.isoformat() }}#neu">Vorschlag für KW {{ w.kw }}</a>
+    {% if letzter_plan %}
+    <form class="inline" method="post" action="{{ pfad }}/konto/scans/hervorheben">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="id" value="{{ letzter_plan.id }}">
+      <input type="hidden" name="aktion" value="kopieren">
+      <input type="hidden" name="anlass" value="Wochenplan KW {{ w.kw }}">
+      <input type="hidden" name="bis" value="{{ w.freitag.isoformat() }}">
+      <button type="submit" class="leise">„{{ letzter_plan.anlass }}“ kopieren</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</details>
+{% endfor %}
+{% set sichtbar_bis = zeitleiste[-1].montag %}
+{% set spaeter = laufend | rejectattr("plan") | selectattr("bis", "gt", sichtbar_bis) | list %}
+{% if spaeter and versatz == 0 %}
+<details class="bereich">
+  <summary><span class="name">Spätere Termine</span> <span class="leise">({{ spaeter | length }})</span></summary>
+  {% for h in spaeter %}{{ block(h) }}{% endfor %}
+</details>
+{% endif %}
+
+<h2 id="neu">Neu anlegen</h2>
+{# two forms, so a test never becomes a plan by a forgotten tick (23.11.2026) #}
+<details class="bereich"{% if vorschlag_woche %} open{% endif %} id="neu-plan">
+  <summary><span class="name">＋ Wochenplan{% if vorschlag_woche %} für KW {{ vorschlag_kw }} – Vorschlag{% endif %}</span>
+    <span class="leise">– „Los geht's“ geht ihn der Reihe nach durch</span></summary>
+<form class="kasten schmal" method="post" action="{{ pfad }}/konto/scans/hervorheben">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+  <input type="hidden" name="aktion" value="neu">
+  <input type="hidden" name="plan" value="ja">
+  {% set plan_kw = vorschlag_kw or plan_freitag.isocalendar()[1] %}
+  <label for="plan-anlass">Name</label>
+  <input id="plan-anlass" type="text" name="anlass" maxlength="80" required value="Wochenplan KW {{ plan_kw }}">
+  <label for="plan-bis">bis (einschließlich, meist Freitag)</label>
+  <input id="plan-bis" type="date" name="bis" required min="{{ heute.isoformat() }}" class="kurz"
+         value="{{ (vorschlag_freitag or plan_freitag).isoformat() }}">
+  {% if vorschlag_woche %}<p class="leise">Vorgeschlagen: was zu einem Termin der nächsten zwei Wochen gehört, Neues aus dem Unterricht, dann Wiederholung – je Fach nach den Stunden im Stundenplan. Häkchen nach Belieben ändern; die Reihenfolge lässt sich danach mit ↑ ↓ ändern.</p>
+  {% else %}<p class="leise"><a href="{{ basis_weg }}&vorschlag={{ plan_montag.isoformat() }}#neu">Mit Vorschlag ausfüllen</a></p>{% endif %}
+  {{ auswahl(mit_vorschlag=true) }}
+  <button type="submit">Wochenplan anlegen</button>
+</form>
+</details>
+<details class="bereich" id="neu-termin">
+  <summary><span class="name">＋ Schulaufgabe oder Test</span>
+    <span class="leise">– bis zum Datum ganz oben in der App</span></summary>
+<form class="kasten schmal" method="post" action="{{ pfad }}/konto/scans/hervorheben">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+  <input type="hidden" name="aktion" value="neu">
+  <label for="termin-anlass">Name</label>
+  <input id="termin-anlass" type="text" name="anlass" maxlength="80" required
+         placeholder="z. B. Schulaufgabe Englisch, KA Geographie">
+  <label for="termin-bis">Tag der Schulaufgabe (bis dahin oben in der App)</label>
+  <input id="termin-bis" type="date" name="bis" required min="{{ heute.isoformat() }}" class="kurz">
+  {{ auswahl() }}
+  <button type="submit">Schulaufgabe anlegen</button>
+  <p class="leise">Einträge lassen sich auch auf der Heft-Seite markieren und dort in einen
+    Wochenplan oder Test übernehmen.</p>
+</form>
+</details>
+
+{% if gruppen %}
+<h2>Vergangene</h2>
+{% for titel, hs in gruppen %}
+<details class="bereich">
+  <summary><span class="name">{{ titel }}</span> <span class="leise">({{ hs | length }})</span></summary>
+  {% for h in hs %}{{ block(h) }}{% endfor %}
+</details>
+{% endfor %}
+{% endif %}
+{% endblock %}

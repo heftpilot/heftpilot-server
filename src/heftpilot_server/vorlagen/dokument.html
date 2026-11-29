@@ -1,0 +1,114 @@
+{% extends "basis.html" %}
+{% block titel %}{{ d.titel }}{% endblock %}
+{% block pfad %}<a href="{{ basis }}/{{ klasse.ordner }}/">Klasse {{ klasse.name }}</a> ›
+  <a href="{{ basis }}/{{ klasse.ordner }}/{{ fach.id }}/">{{ fach.name }}</a>{% endblock %}
+{% block unter %}<p class="unter">
+  {%- if d.heftseite %}Heft{% if d.heft and d.heft > 1 %} {{ d.heft }}{% endif %} S. {{ d.heftseite }}{% if d.datum %} · {% endif %}{% endif -%}
+  {{ d.datum | datum_de }}
+  {%- if d.quelle_art == "arbeitsblatt" %} · vom Arbeitsblatt{% elif d.quelle_art == "tafel" %} · von der Tafel{% endif %}</p>{% endblock %}
+{% macro medium(km) %}
+{%- set m = km.medium -%}
+<div class="medium">
+  {% if m.art == "youtube" %}
+  <a href="https://www.youtube.com/watch?v={{ m.youtube_id }}" rel="noopener noreferrer">Video auf YouTube ansehen</a>
+  {% else %}
+  {% set url = basis ~ "/" ~ klasse.ordner ~ "/datei/" ~ m.id %}
+  {% if m.art == "bild" %}<img src="{{ url }}" alt="Bild zur Karte" loading="lazy">
+  {% elif m.art == "ton" %}<audio controls preload="none" src="{{ url }}"></audio>
+  {% elif m.art == "video" %}<video controls preload="metadata" playsinline src="{{ url }}"></video>
+  {% else %}<a href="{{ url }}">Datei öffnen</a>{% endif %}
+  {% endif %}
+  {% if m.quelle %}<div class="quelle">Quelle: {{ m.quelle }}</div>{% endif %}
+</div>
+{%- endmacro %}
+{% block inhalt %}
+{% set darf_bearbeiten = bearbeiten or (bearbeiten_faecher and d.fach_id in bearbeiten_faecher) %}
+{% if darf_bearbeiten or fotos %}
+{# from the entry to editing and to the photos of its notebook page (only those this person may see) #}
+<nav class="wege">
+  {% if darf_bearbeiten %}<a href="{{ pfad }}/konto/bearbeiten/?klasse={{ klasse.ordner }}&amp;pfad={{ (d.schluessel ~ '.md')|urlencode }}">Bearbeiten</a>
+  <a href="{{ pfad }}/konto/versionen/?klasse={{ klasse.ordner }}&amp;pfad={{ (d.schluessel ~ '.md')|urlencode }}">Versionen ({{ d.version }})</a>
+  {# deleting was hard to find (27.11.2026): straight to the folded block #}
+  <a class="leise" href="{{ pfad }}/konto/versionen/?klasse={{ klasse.ordner }}&amp;pfad={{ (d.schluessel ~ '.md')|urlencode }}#loeschen">Aus der App nehmen …</a>
+  {# not in the app's own web view: the app in the app makes no sense (27.11.2026) #}
+  {% if not in_app %}<a href="#app-vorschau" title="Die echte App im Browser – nichts wird gespeichert">In der App ansehen</a>{% endif %}{% endif %}
+  {% if fotos %}<a href="#heftseite">{{ "Fotos" if fotos|length > 1 else "Foto" }} der Heftseite</a>{% endif %}
+</nav>
+{% endif %}
+{% if d.karten or d.vokabeln %}
+{# on paper, without app: tasks with lines or boxes, solutions at the end #}
+<p class="nur-browser"><a class="knopf klein" href="{{ basis }}/{{ klasse.ordner }}/{{ d.schluessel }}/uebungsblatt.pdf">Übungsblatt (PDF) mit Lösungen</a></p>
+{% endif %}
+{% if text %}<div class="kasten text">{{ text | safe }}</div>{% endif %}
+
+{% if d.vokabeln %}
+<h2>Vokabeln</h2>
+<div class="tabelle">
+<table>
+  <thead><tr>
+    <th>{{ d.vokabeln[0].sprache or "Fremdsprache" }}</th><th>Deutsch</th>
+    {% if hinweise %}<th>Hinweis</th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for v in d.vokabeln %}
+    <tr><td>{{ v.fremd }}</td><td>{{ v.deutsch }}</td>
+      {% if hinweise %}<td>{{ v.hinweis or "" }}</td>{% endif %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+{% if darf_bearbeiten and not in_app %}
+{% set vorschau_url = pfad ~ "/konto/app-vorschau/?basis=" ~ (pfad ~ "/konto/vorschau/d/" ~ d.id ~ "/")|urlencode ~ "&eintrag=" ~ d.schluessel|urlencode %}
+{% include "_app_vorschau.html" %}
+{% endif %}
+
+{% if d.karten %}
+<h2>Karten</h2>
+<div class="karten">
+{% for c in d.karten %}
+<div class="kasten karte">
+  <div class="frage">{{ c.frage }}</div>
+  {% for km in c.medien if km.seite == "vorne" %}{{ medium(km) }}{% endfor %}
+  <div class="antwort">{{ c.antwort }}</div>
+  {% for km in c.medien if km.seite == "hinten" %}{{ medium(km) }}{% endfor %}
+</div>
+{% endfor %}
+</div>
+{% endif %}
+
+{% if blaetter %}
+<h2>Arbeitsblätter</h2>
+<div class="karten">
+  {% for a in blaetter %}
+  {% set url = basis ~ "/" ~ klasse.ordner ~ "/datei/" ~ a.medium.id %}
+  <div class="kasten">
+    <b>{{ a.titel }}</b>
+    <div class="quelle">{{ rechte.get(a.recht, a.recht) }} · Quelle: {{ a.quelle }}</div>
+    <p><a class="knopf nur-browser" href="{{ url }}">Öffnen</a>
+       <a class="knopf nur-browser" href="{{ url }}?herunterladen=1">Herunterladen</a>
+       <span class="nur-app leise">In der App bei der Liste zum Üben, als Datei im Browser auf www.heftpilot.de.</span></p>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if fotos %}
+{# the photographed notebook pages, as long as they exist and this person may see them #}
+{# folded: the entry is the page; the link on top („Heftseite“) opens it #}
+<details class="bereich" id="heftseite">
+<summary><span class="name">{{ "Fotos" if fotos|length > 1 else "Foto" }} der Heftseite</span>
+  {% if fotos|length > 1 %}<span class="marken"><span class="etikett">{{ fotos|length }}</span></span>{% endif %}</summary>
+<div class="heftfotos">
+  {% for x in fotos %}
+  <a href="{{ pfad }}/konto/scans/seite/{{ x.id }}/gross" title="Antippen zum Vergrößern"><img src="{{ pfad }}/konto/scans/seite/{{ x.id }}/bild"
+     alt="Heftseite{% if fotos|length > 1 %}, Teil {{ loop.index }}{% endif %}" loading="lazy"></a>
+  <a class="leise" href="{{ pfad }}/konto/scans/{{ x.original_id }}">zum Scan{% if fotos|length > 1 %} (Teil {{ loop.index }}){% endif %}</a>
+  {% endfor %}
+</div>
+<p class="leise">Antippen vergrößert das Foto (mit zwei Fingern zoomen). Zum Vergleich mit der Abschrift. Andere Familien sehen das Foto nicht, in der App
+  ist es nie; zum Ende des Schuljahres wird es gelöscht.</p>
+</details>
+{% endif %}
+{% endblock %}

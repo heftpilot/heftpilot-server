@@ -1,0 +1,20 @@
+{% extends "basis.html" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block inhalt %}
+<div class="kasten schmal{% if fehler %} meldung fehler{% endif %}">{{ meldung }}</div>
+<div class="kasten schmal">
+  <form method="post" action="{{ pfad }}/konto/code">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="code">Code aus der Mail</label>
+    <input type="text" id="code" name="code" required inputmode="numeric"
+           autocomplete="one-time-code" maxlength="7" placeholder="123 456">
+    <button type="submit">Anmelden</button>
+  </form>
+  <p class="leise nur-app">In der App bitte den Code eingeben – der Link aus der Mail
+    öffnet sich im Browser und meldet nur dort an.</p>
+  <p class="leise nur-browser">Der Code gilt nur in diesem Browser. Statt des Codes geht auch der
+    Link aus der Mail – am besten hier geöffnet; in einem anderen Browser meldet er nur
+    eingeschränkt an (lesen und Einstellungen).</p>
+</div>
+<p><a href="{{ pfad }}/konto/anmelden">Neuen Link anfordern</a></p>
+{% endblock %}

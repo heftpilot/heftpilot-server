@@ -1,0 +1,272 @@
+{% extends "basis.html" %}
+{% block titel %}{{ o.dateiname or "Scan" }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a> ›
+  <a href="{{ pfad }}/konto/scans/?klasse={{ klasse.ordner }}">Scannen</a>{% endblock %}
+{% block unter %}<p class="unter">{% if o.heft %}{{ o.heft.fach.name }} – {% if o.heft_unklar %}Heft unklar (vorerst {{ o.heft.name }}){% else %}{{ o.heft.name }}{% endif %} · {% endif %}hochgeladen
+  {{ o.hochgeladen|zeit("%d.%m.%Y %H:%M", "") }}{% if moderator %} von {{ von }}{% endif %}</p>
+  {% if fenster %}<p class="unter leise">{{ fenster }}</p>{% endif %}{% endblock %}
+{% block inhalt %}
+{% if o.heft_unklar and o.heft %}
+<div class="kasten meldung hinweis">Hochgeladen als „{{ o.heft.fach.name }} – Heft weiß ich
+  nicht“; liegt vorerst in {{ o.heft.name }}.
+  {% if moderator %}Merktext und Hefteintrag gehören meist ins Schulheft, Aufgaben ins
+  Übungsheft.
+  <form method="post" action="{{ pfad }}/konto/scans/{{ o.id }}/heft-bestaetigen">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Ja, gehört in {{ o.heft.name }}</button>
+    <a href="#heft">In anderes Heft …</a>
+  </form>{% else %}Ein Moderator ordnet es zu.{% endif %}
+</div>
+{% endif %}
+{% if o.gesperrt %}
+<div class="kasten meldung fehler">Gesperrt – nur Moderatoren sehen dieses Foto; es geht
+  nicht an KI-Programme.</div>
+{% endif %}
+{% if eintraege %}
+{# from the photo to what was transcribed from it #}
+<nav class="wege">
+  {% for d in eintraege %}<a href="{{ pfad }}/konto/lesen/{{ klasse.ordner }}/{{ d.schluessel }}">Lesen: {{ d.titel }}</a>{% endfor %}
+</nav>
+{% endif %}
+
+{% set mehrere = seiten|length > 1 and o.mime == "application/pdf" %}
+{% set darf_loeschen = moderator or (eigener and not o.gesperrt) %}
+{% if darf_loeschen %}
+{# near the top, folded (27.11.2026): a wrong photo or a test goes at once,
+   without scrolling past every page and form #}
+<details class="aktion" id="loeschen">
+  <summary>{{ "Ganze PDF-Datei löschen …" if o.mime == "application/pdf" else "Foto löschen …" }}</summary>
+  <form method="post" action="{{ pfad }}/konto/scans/{{ o.id }}/loeschen">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if zurueck %}<input type="hidden" name="zurueck" value="{{ zurueck }}">{% endif %}
+    <label class="haken"><input type="checkbox" name="bestaetigt" value="ja" required>
+      Ja, {{ "diese PDF-Datei" if o.mime == "application/pdf" else "dieses Foto" }} endgültig löschen.</label>
+    <button type="submit" class="gefahr">Löschen</button>
+  </form>
+</details>
+{% endif %}
+{% if mehrere and (moderator or darf_loeschen) %}
+<h2 id="seiten">{{ seiten|length }} Seiten – anhaken und für alle markierten auf einmal</h2>
+<form method="post" action="{{ pfad }}/konto/scans/{{ o.id }}/zuordnen-alle#seiten" class="auswahl">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="raster">
+    {% for x in seiten %}{% set teile = stellen.get(x.id, []) %}
+    <label class="kachel-seite{% if x.heftstelle %} zugeordnet{% endif %}">
+      <input type="checkbox" name="seite_{{ x.nr }}" value="ja">
+      <img loading="lazy" src="{{ pfad }}/konto/scans/seite/{{ x.id }}/bild" alt="Seite {{ x.nr }}">
+      <span><b>Seite {{ x.nr }}</b><br>
+        <span class="leise">{{ stelle_text(x.heftstelle) }}{% if x.heftstelle and teile|length > 1 %}, Teil {{ x.teil }}/{{ teile|length }}{% endif %}{% if x.ohne_abschrift %}<br>– nicht abschreiben{% endif %}</span></span>
+    </label>
+    {% endfor %}
+  </div>
+  <div class="aktionsleiste">
+    {% if moderator and o.heft %}
+    <div class="aktion">
+      {% if o.heft.ordnung == "seite" %}
+      <label for="ab-seite">Markierte (oder alle) ab Seite im Heft</label>
+      <input id="ab-seite" type="number" name="ab_seite" min="1" max="999" class="kurz">
+      <select name="art" aria-label="Wie zuordnen">
+        <option value="fortlaufend">fortlaufend (S. N, N+1 …)</option>
+        <option value="ein_eintrag">ein Eintrag über alle (Teile auf S. N)</option>
+      </select>
+      {% else %}
+      <label for="alle-datum">Markierte (oder alle) als ein Eintrag vom</label>
+      <input id="alle-datum" type="date" name="datum" class="kurz">
+      {% endif %}
+      <button type="submit" class="klein">zuordnen</button>
+    </div>
+    <details class="aktion">
+      <summary>In anderes Heft …</summary>
+      <label for="ziel-markiert">Ziel</label>
+      <select id="ziel-markiert" name="heft">
+        {% for h in hefte if h.id != o.heft_id %}<option value="{{ h.id }}">{{ h.fach.name }} – {{ h.name }} (nach {{ "Seite" if h.ordnung == "seite" else "Datum" }})</option>{% endfor %}
+        <option value="neu"{% if hefte|length < 2 %} selected{% endif %}>＋ neues Heft in {{ o.heft.fach.name }} …</option>
+      </select>
+      <label for="neu-name-m">Name (nur bei neuem Heft)</label>
+      <input id="neu-name-m" type="text" name="name" maxlength="60" placeholder="z. B. Arbeitsheft">
+      <label for="neu-ordnung-m">Geordnet nach (nur bei neuem Heft)</label>
+      <select id="neu-ordnung-m" name="ordnung">
+        <option value="">– bitte wählen –</option>
+        <option value="datum">Datum (Schulheft, Hefter, Arbeitsblätter)</option>
+        <option value="seite">Seitenzahl (Vokabelheft, Arbeitsheft mit Seitenzahlen)</option>
+      </select>
+      <button type="submit" class="klein" formaction="{{ pfad }}/konto/scans/{{ o.id }}/seiten-verschieben#seiten">Markierte verschieben</button>
+    </details>
+    {% endif %}
+    {% if moderator %}
+    <details class="aktion">
+      <summary>Nicht abschreiben …</summary>
+      <label for="grund-m">Warum?</label>
+      <select id="grund-m" name="grund">
+        {% for k, text in gruende.items() %}<option value="{{ k }}">{{ text }}</option>{% endfor %}
+        <option value="aufheben">– doch abschreiben (Markierung weg)</option>
+      </select>
+      <button type="submit" class="klein" formaction="{{ pfad }}/konto/scans/{{ o.id }}/ohne-abschrift#seiten">Markierte so kennzeichnen</button>
+    </details>
+    {% endif %}
+    {% if darf_loeschen %}
+    <details class="aktion">
+      <summary>Löschen …</summary>
+      <p class="leise">Z. B. Seiten aus dem Schulbuch oder Verlagsblätter (Urheberrecht) – sie werden
+        auch aus der gespeicherten PDF-Datei entfernt.</p>
+      <label class="haken"><input type="checkbox" name="bestaetigt" value="ja">
+        Ja, die markierten Seiten endgültig löschen.</label>
+      <button type="submit" class="gefahr" formaction="{{ pfad }}/konto/scans/{{ o.id }}/seite-loeschen#seiten">Markierte löschen</button>
+    </details>
+    {% endif %}
+  </div>
+</form>
+{% set gesehen = [] %}
+{% for x in seiten if x.heftstelle and stellen.get(x.id, [])|length > 1 and x.heftstelle.id not in gesehen %}{% set _ = gesehen.append(x.heftstelle.id) %}
+<p><a class="knopf" href="{{ pfad }}/konto/bearbeiten/?klasse={{ klasse.ordner }}&amp;scan={{ o.id }}&amp;seite={{ x.nr }}">{{ stelle_text(x.heftstelle) }}: alle {{ stellen[x.id]|length }} Teile zusammen abschreiben</a></p>
+{% endfor %}
+{% endif %}
+
+{% for x in seiten %}
+<div class="kasten seite-einzeln" id="seite-{{ x.nr }}">
+  <div class="seite-bild">
+    {% if seiten|length > 1 %}<h3>Seite {{ x.nr }}</h3>{% endif %}
+    <a href="{{ pfad }}/konto/scans/seite/{{ x.id }}/gross" title="Antippen zum Vergrößern"><img loading="lazy" src="{{ pfad }}/konto/scans/seite/{{ x.id }}/bild" alt="Scan, Seite {{ x.nr }}"></a>
+    <p class="leise">Antippen vergrößert (mit zwei Fingern zoomen).</p>
+  </div>
+  <div class="seite-bedienung">
+  {% set teile = stellen.get(x.id, []) %}
+  {% if moderator %}
+  <form method="post" action="{{ pfad }}/konto/scans/{{ o.id }}/ohne-abschrift#seite-{{ x.nr }}" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="seite" value="{{ x.nr }}">
+    {% if x.ohne_abschrift %}
+    <p class="meldung-klein">Nicht abschreiben: {{ gruende.get(x.ohne_abschrift, x.ohne_abschrift) }}
+      <input type="hidden" name="grund" value="aufheben">
+      <button type="submit" class="leise">doch abschreiben</button></p>
+    {% else %}
+    <select name="grund" aria-label="Warum nicht abschreiben">
+      {% for k, text in gruende.items() %}<option value="{{ k }}">{{ text }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="leise">nicht abschreiben</button>
+    {% endif %}
+  </form>
+  {% endif %}
+  <p class="leise">Im Heft: <b>{{ stelle_text(x.heftstelle) }}</b>{% if x.heftstelle and teile|length > 1 %}
+    · Teil {{ x.teil }} von {{ teile|length }}{% endif %}</p>
+  {% if moderator and x.heftstelle and x.heftstelle.geschaetzt %}
+  <form method="post" action="{{ pfad }}/konto/scans/seite/{{ x.id }}/datum-bestaetigen">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="leise">Kein Datum im Heft – von der KI geschätzt.
+      <button type="submit" class="klein">Datum stimmt</button> sonst oben ändern.</p>
+  </form>
+  {% endif %}
+  {% if x.heftstelle and x.heftstelle.anschluss %}
+  <p class="leise">{{ "⚠ " if x.heftstelle.anschluss == "luecke" }}{{ anschluss_texte[x.heftstelle.anschluss] }}{% if x.heftstelle.anschluss_notiz %}: {{ x.heftstelle.anschluss_notiz }}{% endif %}</p>
+  {% endif %}
+  {% if moderator and x.heftstelle and x.teil == 1 %}
+  <details class="anschluss"><summary class="leise">Schließt an den Eintrag davor an?</summary>
+    <form method="post" action="{{ pfad }}/konto/scans/seite/{{ x.id }}/anschluss">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <select name="anschluss" aria-label="Anschluss">
+        <option value="">nicht geprüft</option>
+        {% for wert, text in anschluss_texte.items() %}<option value="{{ wert }}"{% if x.heftstelle.anschluss == wert %} selected{% endif %}>{{ text }}</option>{% endfor %}
+      </select>
+      <input type="text" name="notiz" maxlength="500" placeholder="woran man es sieht (freiwillig)"
+             value="{{ x.heftstelle.anschluss_notiz or '' }}" aria-label="Beleg">
+      <button type="submit" class="klein">speichern</button>
+    </form>
+  </details>
+  {% endif %}
+  {% if teile|length > 1 %}
+  <p class="leise">Fotos dieser Stelle in der Reihenfolge:
+    {% for y in teile %}{% if y.id == x.id %}<b>Teil {{ y.teil }} (dieses)</b>{% else %}<a href="{{ pfad }}/konto/scans/{{ y.original_id }}">Teil {{ y.teil }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  {% endif %}
+  {% if moderator and o.heft %}
+  <form method="post" action="{{ pfad }}/konto/scans/seite/{{ x.id }}/zuordnen#seite-{{ x.nr }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if o.heft.ordnung == "seite" %}
+    {% set vorschlag = (o.seite_vorschlag + x.nr - 1) if o.seite_vorschlag else None %}
+    <label for="seite-{{ x.id }}">Seite im Heft{% if not x.heftstelle and vorschlag %} <span class="leise">(beim Hochladen angegeben)</span>{% endif %}</label>
+    <input id="seite-{{ x.id }}" type="number" name="seite" min="1" max="999" required
+           value="{{ x.heftstelle.seite if x.heftstelle and x.heftstelle.seite else (vorschlag or '') }}">
+    {% else %}
+    <label for="datum-{{ x.id }}">Datum des Eintrags{% if not x.heftstelle and o.datum_vorschlag %} <span class="leise">(beim Hochladen angegeben: {{ o.datum_vorschlag.strftime("%d.%m.") }})</span>{% endif %}</label>
+    <input id="datum-{{ x.id }}" type="date" name="datum" required
+           value="{{ x.heftstelle.datum.isoformat() if x.heftstelle and x.heftstelle.datum else (o.datum_vorschlag.isoformat() if o.datum_vorschlag else '') }}">
+    {% endif %}
+    <label for="teil-{{ x.id }}">Teil</label>
+    <select id="teil-{{ x.id }}" name="teil">
+      <option value="auto">automatisch</option>
+      {% for n in range(1, [teile|length + 2, 7]|max) %}<option value="{{ n }}"{% if x.heftstelle and n == x.teil %} selected{% endif %}>Teil {{ n }}{% if n == 1 %} – Anfang des Eintrags{% else %} – Fortsetzung{% endif %}{% if n <= teile|length %} (andere rücken nach){% endif %}</option>{% endfor %}
+      {% for y in teile if y.id != x.id %}<option value="stand:{{ y.teil }}">neues Foto von Teil {{ y.teil }} (ersetzt es)</option>{% endfor %}
+    </select>
+    <button type="submit" class="leise">{% if x.heftstelle %}ändern{% else %}zuordnen{% endif %}</button>
+  </form>
+  <p class="leise">Mehrere Fotos eines Eintrags: Teil 1, 2 … in der Reihenfolge im Heft.
+    Dieselbe Seite noch einmal fotografiert: derselbe Teil – das neueste Foto zählt.</p>
+  {% if x.heftstelle %}
+  <p><a class="knopf" href="{{ pfad }}/konto/bearbeiten/?klasse={{ klasse.ordner }}&amp;scan={{ o.id }}&amp;seite={{ x.nr }}">{% if teile|length > 1 %}Alle {{ teile|length }} Teile abschreiben{% else %}Abschreiben bzw. bearbeiten{% endif %}</a></p>
+  {% endif %}
+  {% endif %}
+  </div>
+</div>
+{% else %}
+{% if o.mime == "application/pdf" %}
+<p><a class="knopf nur-browser" href="{{ pfad }}/konto/scans/{{ o.id }}/datei" target="_blank"
+      rel="noopener">PDF öffnen</a><a class="knopf nur-app" data-app-teilen
+      href="{{ pfad }}/konto/scans/{{ o.id }}/datei">PDF teilen</a></p>
+{% else %}
+<p><a href="{{ pfad }}/konto/scans/{{ o.id }}/datei" title="Antippen zum Vergrößern"><img src="{{ pfad }}/konto/scans/{{ o.id }}/datei" alt="Scan"></a></p>
+{% endif %}
+{% endfor %}
+{% if moderator or eigener %}<p class="leise">Bestätigt{% if o.zustimmung %} am
+  {{ o.zustimmung|zeit("%d.%m.%Y %H:%M") }}{% endif %}{% if o.zustimmung_fassung %}
+  (Fassung vom {{ o.zustimmung_fassung }}){% endif %}: {{ zustimmung_text }}</p>{% endif %}
+{% if eigener %}
+<form class="inline" method="post" action="{{ pfad }}/konto/scans/{{ o.id }}/fuer-lehrkraft">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="ja" value="{{ 'nein' if o.fuer_lehrkraft else 'ja' }}">
+  <span class="leise">Für die Lehrkraft des Fachs {{ "sichtbar" if o.fuer_lehrkraft else "ausgeblendet" }}
+    (nur zum Abgleich mit der Abschrift).</span>
+  <button type="submit" class="leise">{{ "für die Lehrkraft ausblenden" if o.fuer_lehrkraft else "für die Lehrkraft zeigen" }}</button>
+</form>
+{% endif %}
+<p class="leise">{{ (o.groesse / 1024)|round|int }} KB · {{ o.mime }}{% if o.mime == "application/pdf" %} ·
+  <a class="nur-browser" href="{{ pfad }}/konto/scans/{{ o.id }}/datei" target="_blank" rel="noopener">Original-PDF</a>{% endif %}</p>
+
+{% if moderator %}
+<h2 id="heft">In anderes Heft</h2>
+<form class="kasten schmal" method="post" action="{{ pfad }}/konto/scans/{{ o.id }}/heft#heft">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="leise">Im falschen Heft hochgeladen? Die Seiten verlieren dabei ihre Zuordnung und
+    werden im Ziel neu zugeordnet.{% if mehrere %} Nur einige Seiten: oben anhaken.{% endif %}</p>
+  <label for="ziel-heft">In anderes Heft</label>
+  <select id="ziel-heft" name="heft">
+    {% for h in hefte if h.id != o.heft_id %}<option value="{{ h.id }}">{{ h.fach.name }} – {{ h.name }} (nach {{ "Seite" if h.ordnung == "seite" else "Datum" }})</option>{% endfor %}
+    <option value="neu"{% if hefte|length < 2 %} selected{% endif %}>＋ neues Heft in {{ o.heft.fach.name if o.heft else "diesem Fach" }} …</option>
+  </select>
+  <fieldset class="neues-heft">
+    <legend>Nur bei „neues Heft“</legend>
+    <label for="neu-name">Name</label>
+    <input id="neu-name" type="text" name="name" maxlength="60" placeholder="z. B. Arbeitsheft, Schulheft">
+    <label for="neu-ordnung">Geordnet nach</label>
+    <select id="neu-ordnung" name="ordnung">
+      <option value="">– bitte wählen –</option>
+      <option value="datum">Datum (Schulheft, Hefter, Arbeitsblätter)</option>
+      <option value="seite">Seitenzahl (Vokabelheft, Arbeitsheft mit Seitenzahlen)</option>
+    </select>
+  </fieldset>
+  <button type="submit" class="leise">{{ "Ganze PDF-Datei verschieben" if o.mime == "application/pdf" else "Foto verschieben" }}</button>
+</form>
+{% endif %}
+
+{% if moderator %}
+<form method="post" action="{{ pfad }}/konto/scans/{{ o.id }}/sperren#heft">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if o.gesperrt %}
+  <input type="hidden" name="gesperrt" value="nein">
+  <button type="submit" class="leise">entsperren</button>
+  {% else %}
+  <input type="hidden" name="gesperrt" value="ja">
+  <button type="submit" class="leise">sperren (z. B. Name zu sehen)</button>
+  {% endif %}
+</form>
+{% endif %}
+
+{% endblock %}

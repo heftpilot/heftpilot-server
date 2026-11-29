@@ -1,0 +1,312 @@
+{% extends "basis.html" %}
+{% block titel %}{{ kopf.titel or e.pfad }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a> ›
+  <a href="{{ pfad }}/konto/entwuerfe/">Freigeben</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }} · {{ e.pfad }} ·
+  {{ "Änderung an Version " ~ e.basis_version if e.basis_version else "neuer Eintrag" }} ·
+  von {{ von }}, {{ e.geaendert|zeit("%d.%m.%Y %H:%M") }}</p>{% endblock %}
+{% block inhalt %}
+{% with schritt = 4 %}{% include "_schritte.html" %}{% endwith %}
+{# the same row of ways as on the reading page: editing (with photos and the
+   prompt for an AI program), the entry as it is in the app, versions, photos #}
+{% if not e.geloescht %}
+<nav class="wege">
+  {% if e.status == "offen" %}<a href="{{ pfad }}/konto/bearbeiten/?klasse={{ klasse.ordner }}&amp;entwurf={{ e.id }}">Bearbeiten</a>
+  {% elif e.status == "freigegeben" and eintrag %}<a href="{{ pfad }}/konto/bearbeiten/?klasse={{ klasse.ordner }}&amp;pfad={{ e.pfad|urlencode }}">Bearbeiten</a>{% endif %}
+  {% if eintrag %}<a href="{{ pfad }}/konto/lesen/{{ klasse.ordner }}/{{ eintrag.schluessel }}">Lesen</a>{% endif %}
+  {% if eintrag %}<a href="{{ pfad }}/konto/versionen/?klasse={{ klasse.ordner }}&amp;pfad={{ e.pfad|urlencode }}">Versionen ({{ eintrag.version }})</a>{% endif %}
+  <a href="#fotos">{{ "Fotos" if fotos|length > 1 else "Foto" }} der Heftseite</a>
+  {% if not in_app %}<a href="#app-vorschau" title="Die echte App im Browser, mit diesem Entwurf – nichts wird gespeichert">In der App ansehen</a>{% endif %}
+  <a class="nur-browser" href="{{ pfad }}/konto/entwuerfe/{{ e.id }}/datei">Markdown</a>
+</nav>
+{% endif %}
+
+{% if e.geloescht %}
+<div class="kasten meldung hinweis"><b>Im Papierkorb</b> seit {{ e.geloescht|zeit("%d.%m.%Y %H:%M") }}{% if geloescht_von %}
+  ({{ geloescht_von }}){% endif %} –
+  <a href="{{ pfad }}/konto/entwuerfe/papierkorb?klasse={{ klasse.ordner }}">dort wiederherstellen oder endgültig löschen</a>.</div>
+{% elif e.status == "offen" %}
+<div class="kasten">
+  {% if grund %}
+  <p>{{ grund }}</p>
+  {% else %}
+  <form class="inline" id="freigabe" method="post" action="{{ pfad }}/konto/entwuerfe/{{ e.id }}/freigeben">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if selbst %}
+    {# friendlier, with what happens otherwise (27.11.2026) #}
+    <p class="leise">Diesen Entwurf {{ a("hast du", "haben Sie") }} selbst geschrieben. Am besten schaut
+      noch {{ "ein anderer Moderator" if andere_moderatoren == 1 else "einer der " ~ andere_moderatoren ~ " anderen Moderatoren" }}
+      drüber – {{ "er sieht" if andere_moderatoren == 1 else "sie sehen" }} ihn unter „Freigeben“. Eilt es, {{ a("kannst du", "können Sie") }}
+      ihn auch selbst freigeben.</p>
+    <label class="haken"><input type="checkbox" name="ohne_zweite_pruefung" value="ja" required>
+      <span>Selbst freigeben (beim Eintrag vermerkt).</span></label>
+    {% endif %}
+    {% if eigenes_material %}
+    <p class="leise">{{ a("Dein eigenes Material als Lehrkraft des Fachs: Mit deiner Freigabe", "Ihr eigenes Material als Lehrkraft des Fachs: Mit Ihrer Freigabe") }} ist es
+      sofort in der App, ohne zweite Prüfung und ohne Scan.</p>
+    {% elif not seiten %}
+    <label class="haken"><input type="checkbox" name="ohne_scan" value="ja" required>
+      <span>Ohne Foto der Heftseite freigeben (wird vermerkt).</span></label>
+    <details class="mehr"><summary>Mehr dazu</summary>
+      <p>Besser: unten das Foto der Heftseite hochladen – dann lässt sich die Abschrift
+        damit vergleichen.</p></details>
+    {% endif %}
+    <button type="submit">Freigeben</button>
+  </form>
+  {% if in_app %}
+  {# before approving: the exercises in this very app, in its trial area
+     (probe.py, 27.11.2026) #}
+  <a class="knopf" href="{{ probe }}">In dieser App ausprobieren</a>
+  {% endif %}
+  <span class="leise">{% if klasse.quelle == "db" %}– danach ist der Eintrag in der App{% else %}– danach die Datei herunterladen und ins Klassen-Repo übernehmen{% endif %}</span>
+  {% endif %}
+  {# folded and with a tick: discarding cannot be undone (review 27.11.2026) #}
+  <details class="aktion">
+    <summary>Verwerfen …</summary>
+    <form method="post" action="{{ pfad }}/konto/entwuerfe/{{ e.id }}/verwerfen" class="schmal">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="kommentar">Kommentar (z. B. was im Heft anders steht)</label>
+      <input id="kommentar" type="text" name="kommentar" maxlength="500">
+      <label class="haken"><input type="checkbox" name="bestaetigt" value="ja" required>
+        Ja, diesen Entwurf verwerfen.</label>
+      <button type="submit" class="gefahr">Verwerfen</button>
+    </form>
+  </details>
+</div>
+{% else %}
+<div class="kasten">{{ "Freigegeben" if e.status == "freigegeben" else "Verworfen" }}
+  {% if e.entschieden %}am {{ e.entschieden|zeit("%d.%m.%Y %H:%M") }}{% endif %}
+  {% if entschieden_von %}von {{ entschieden_von }}{% endif %}
+  {% if e.ohne_zweite_pruefung %}<b>– ohne zweite Prüfung</b>{% endif %}
+  {% if e.ohne_scan %}<b>– ohne Foto</b>{% if seiten %} (Foto nachgereicht){% endif %}{% endif %}
+  {% if e.kommentar %}<br><span class="leise">Kommentar: {{ e.kommentar }}</span>{% endif %}
+  {% if e.status == "verworfen" and not e.geloescht %}
+  {# discarded is not final (27.11.2026): open it again to edit it #}
+  <form method="post" action="{{ pfad }}/konto/entwuerfe/{{ e.id }}/wieder-oeffnen" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="leise">Wieder öffnen</button>
+  </form>
+  {% endif %}
+  {% if e.status == "freigegeben" and klasse.quelle != "db" %}
+  <br><a class="knopf nur-browser" href="{{ pfad }}/konto/entwuerfe/{{ e.id }}/datei">Datei herunterladen</a>
+  <span class="leise">und als <code>{{ e.pfad }}</code> ins Klassen-Repo übernehmen</span>
+  {% endif %}
+</div>
+{% endif %}
+{% if naechster or (e.status != "offen" and not e.geloescht) %}
+{# approve several in a row: straight to the next open draft of the class #}
+<div class="kasten">
+  {% if naechster %}<a class="knopf" href="{{ pfad }}/konto/entwuerfe/{{ naechster.id }}">Nächster Entwurf: {{ naechster|entwurf_titel }}</a>
+  <span class="leise">noch {{ noch_offen }} offen</span>
+  {% else %}<span class="leise">Keine weiteren offenen Entwürfe in dieser Klasse.</span>{% endif %}
+  <a href="{{ pfad }}/konto/entwuerfe/">alle Entwürfe</a>
+</div>
+{% endif %}
+{% if heft %}
+<div class="kasten">
+  <p><b>Weiter in {{ heft.fach.name }} – {{ heft.name }}:</b>
+    {% if zahlen %}{{ zahlen.abschreiben + zahlen.vergleichen }} Stelle{% if zahlen.abschreiben + zahlen.vergleichen != 1 %}n{% endif %} abzuschreiben{% if zahlen.zuordnen %},
+    {{ zahlen.zuordnen }} Seite{% if zahlen.zuordnen != 1 %}n{% endif %} zuzuordnen{% endif %},
+    {{ zahlen.freigeben }} warte{% if zahlen.freigeben == 1 %}t{% else %}n{% endif %} auf Freigabe{% endif %}</p>
+  <p>{% if naechste %}{% set st = naechste.seite.heftstelle %}<a class="knopf" href="{{ pfad }}{% if naechste.stand == 'zuordnen' %}/konto/scans/{{ naechste.seite.original_id }}{% else %}/konto/bearbeiten/?klasse={{ klasse.ordner }}&amp;scan={{ naechste.seite.original_id }}&amp;seite={{ naechste.seite.nr }}{% endif %}">weiter: {% if naechste.stand == "zuordnen" %}nächste Seite zuordnen{% else %}{{ stelle_text(st) }} {{ naechste.stand }}{% endif %}</a>
+    {% else %}<span class="leise">In diesem Heft ist sonst nichts mehr abzuschreiben.</span>
+    {% if zu_tun %}<a class="knopf" href="{{ pfad }}/konto/scans/abschreiben?klasse={{ klasse.ordner }}">Weiter abschreiben: noch {{ zu_tun }} in anderen Heften</a>{% endif %}{% endif %}
+    <a href="{{ pfad }}/konto/scans/hefte/{{ heft.id }}">zurück zum Heft</a></p>
+</div>
+{% endif %}
+{% if not e.geloescht %}
+<details class="bereich">
+  <summary><span class="name">Entwurf löschen …</span></summary>
+  <form method="post" action="{{ pfad }}/konto/entwuerfe/{{ e.id }}/loeschen" class="schmal">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="leise">Der Entwurf kommt in den Papierkorb der Klasse und lässt sich dort
+      wiederherstellen.{% if e.status == "freigegeben" %} Der freigegebene Eintrag bleibt in
+      der App – ihn nimmt man unter „Versionen“ heraus.{% endif %}</p>
+    <label class="haken"><input type="checkbox" name="bestaetigt" value="ja" required>
+      Ja, diesen Entwurf in den Papierkorb.</label>
+    <button type="submit" class="gefahr">In den Papierkorb</button>
+  </form>
+</details>
+{% endif %}
+
+{% if e.hinweise %}
+{# a few hints open, many folded (they are hints, not errors) #}
+<details class="bereich" id="hinweise"{% if e.hinweise|length <= 3 %} open{% endif %}>
+  <summary><span class="name">Hinweise der Prüfung</span>
+    <span class="marken"><span class="etikett">{{ e.hinweise|length }}</span></span></summary>
+  <ul>{% for h in e.hinweise %}<li>{{ h }}</li>{% endfor %}</ul>
+</details>
+{% endif %}
+
+{% if veraltet %}
+<div class="kasten meldung hinweis">Der Eintrag wurde seit diesem Entwurf geändert (Entwurf auf
+  Version {{ e.basis_version }}, in der App jetzt Version {{ eintrag.version }}). Die Änderungen
+  unten sind gegenüber der App – auch was der Entwurf nicht kennt, sähe aus wie zurückgenommen.
+  {% if e.status == "offen" %}Erst im Editor neu speichern, dann freigeben.{% endif %}</div>
+{% endif %}
+{% if alt %}
+<h2>{% if e.status == "offen" %}Änderungen gegenüber der App (Version {{ alt.version }}){% else %}Änderungen gegenüber Version {{ alt.version }} (vor diesem Entwurf){% endif %}</h2>
+{% if unterschiede %}
+<div class="kasten diff">{% for art, z in unterschiede %}<div class="{{ art }}">{{ z }}</div>{% endfor %}</div>
+{% else %}
+<div class="kasten"><span class="leise">{% if e.status == "offen" %}Dieser Entwurf ändert am Text nichts.{% else %}Dieser Entwurf hat am Text nichts geändert.{% endif %}</span></div>
+{% endif %}
+{% endif %}
+
+{# not in the app's own web view: the app in the app makes no sense (27.11.2026) #}
+{% if not e.geloescht and not in_app %}
+{% set vorschau_url = pfad ~ "/konto/app-vorschau/?basis=" ~ (pfad ~ "/konto/vorschau/e/" ~ e.id ~ "/")|urlencode ~ "&eintrag=" ~ e.pfad[:-3]|urlencode %}
+{% include "_app_vorschau.html" %}
+{% endif %}
+
+{# photo and transcription together (review of the interface, 27.11.2026):
+   on a phone the photo above, on a computer side by side – the check is
+   transcription against photo #}
+<div class="vergleich">
+  {% if seiten %}
+  <div class="vergleich-fotos" id="fotos">
+    <h2>{{ "Fotos" if fotos|length > 1 else "Foto" }} der Heftseite</h2>
+    {% for x in fotos %}
+    <p><a href="{{ pfad }}/konto/scans/seite/{{ x.id }}/gross" title="Antippen zum Vergrößern"><img src="{{ pfad }}/konto/scans/seite/{{ x.id }}/bild" alt="Foto {{ loop.index }}"></a>
+      <br><span class="leise">{% if fotos|length > 1 %}Teil {{ loop.index }} · {% endif %}<a href="{{ pfad }}/konto/scans/{{ x.original_id }}">zum Foto</a></span></p>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div>
+    <h2>Vorschau</h2>
+    <div class="kasten text">
+      <p class="leise">{{ fachname }}{% if kopf.heftseite %} · Heft{% if kopf.heft and kopf.heft != "1" %} {{ kopf.heft }}{% endif %} S. {{ kopf.heftseite }}{% endif %}{% if kopf.datum %} · {{ kopf.datum }}{% endif %}{% if kopf.quelle %} · Quelle: {{ kopf.quelle }}{% endif %}</p>
+      {{ vorschau|safe }}
+    </div>
+  </div>
+</div>
+
+{% macro medium(m) %}
+{# a video to check before approving: the player loads only when opened
+   (lazy iframe in a closed details), from youtube-nocookie #}
+{% if m.art == "youtube" %}
+<details class="video">
+  <summary>Video ansehen</summary>
+  <iframe src="https://www.youtube-nocookie.com/embed/{{ m.id }}?rel=0" loading="lazy"
+          referrerpolicy="strict-origin" allow="encrypted-media; picture-in-picture; fullscreen"
+          allowfullscreen title="{{ m.quelle }}"></iframe>
+  <a href="https://www.youtube.com/watch?v={{ m.id }}" rel="noopener noreferrer" target="_blank">auf YouTube öffnen</a>
+</details>
+<div class="quelle">Quelle: {{ m.quelle }}</div>
+{% else %}
+{% set url = pfad ~ "/konto/entwuerfe/" ~ e.id ~ "/medium/" ~ (m.name or "") %}
+<div class="medium">
+  {% if m.name and m.art == "Bild" %}<img src="{{ url }}" alt="Bild zur Karte" loading="lazy">
+  {% elif m.name and m.art == "Ton" %}<audio controls preload="none" src="{{ url }}"></audio>
+  {% elif m.name and m.art == "Video" %}<video controls preload="metadata" playsinline src="{{ url }}"></video>{% endif %}
+  <div class="quelle">{{ m.art }}: {{ m.id }} · Quelle: {{ m.quelle }}</div>
+</div>
+{% endif %}
+{% endmacro %}
+{% if karten %}
+<h2>Karten ({{ karten|length }})</h2>
+<div class="karten">
+{% for c in karten %}
+<div class="kasten karte">
+  <div class="frage">{{ c.frage }}</div>
+  {% for m in c.vorne %}{{ medium(m) }}{% endfor %}
+  {% if c.antwort is not none %}<div class="antwort">{{ c.antwort }}</div>{% endif %}
+  {% if c.richtig %}<div class="antwort">richtig: {{ c.richtig|join(" · ") }}</div>{% endif %}
+  {% if c.falsch %}<div class="quelle">falsch: {{ c.falsch|join(" · ") }}</div>{% endif %}
+  {% for m in c.hinten %}{{ medium(m) }}{% endfor %}
+  {% set r = karten_roh[loop.index0] if loop.index0 < karten_roh|length else none %}
+  {% if r and e.status == "offen" and not e.geloescht %}
+  {# one card with a few fields instead of the Markdown (karte_aendern.py,
+     27.11.2026); by its key as in the app (the id, else from the question) #}
+  {% set kk = r.schluessel %}
+  <details class="mehr karte-aendern" id="karte-{{ kk }}">
+    <summary>✎ Karte ändern</summary>
+    <form method="post" action="{{ pfad }}/konto/entwuerfe/{{ e.id }}/karte#karte-{{ kk }}" class="schmal">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="karte" value="{{ kk }}">
+      <label for="f-{{ kk }}">Frage</label>
+      <input id="f-{{ kk }}" type="text" name="frage" value="{{ r.frage }}" required>
+      {% if r.antwort is none %}
+      <label for="r-{{ kk }}">Richtige Antworten <span class="leise">(eine pro Zeile)</span></label>
+      <textarea id="r-{{ kk }}" name="richtig" rows="3" class="kurz-text">{{ r.richtig|join("\n") }}</textarea>
+      {% else %}
+      <label for="a-{{ kk }}">Antwort <span class="leise">([eckige Klammern] = Lücke zum Eintippen)</span></label>
+      <textarea id="a-{{ kk }}" name="antwort" rows="3" class="kurz-text" required>{{ r.antwort }}</textarea>
+      {% endif %}
+      <label for="x-{{ kk }}">Falsche Antworten für „Auswahl“ <span class="leise">(eine pro Zeile, freiwillig)</span></label>
+      <textarea id="x-{{ kk }}" name="falsch" rows="2" class="kurz-text">{{ r.falsch|join("\n") }}</textarea>
+      <button type="submit" class="klein">Speichern</button>
+      <label class="haken"><input type="checkbox" name="loeschen" value="ja"> Karte streichen</label>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% endfor %}
+</div>
+{% endif %}
+{% if karten and e.status == "offen" and not e.geloescht %}
+{# a picture, sound or video onto a card: from Commons or an own file (medien.py) #}
+<details class="bereich" id="medium">
+  <summary><span class="name">＋ Bild, Ton oder Video an eine Karte</span></summary>
+  <form class="kasten schmal" method="post" action="{{ pfad }}/konto/entwuerfe/{{ e.id }}/medium#medium"
+        enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="karte">Karte</label>
+    <select id="karte" name="karte" required>
+      {% for c in karten %}<option value="{{ loop.index0 }}">{{ loop.index }}. {{ c.frage|truncate(70) }}</option>{% endfor %}
+    </select>
+    <label for="commons">Link oder Name der Datei auf Wikimedia Commons</label>
+    <input id="commons" type="text" name="commons" placeholder="https://commons.wikimedia.org/wiki/File:… oder Datei:Kompass.jpg">
+    <p class="leise">Nur freie Lizenzen (CC0, gemeinfrei, CC BY, CC BY-SA) – Urheber und Lizenz trägt der Server selbst ein.</p>
+    <label for="datei">… oder eine eigene Datei (Foto, Sprachmemo, kurzes Video)</label>
+    <input id="datei" type="file" name="datei" accept="image/*,audio/*,video/*">
+    <label class="haken"><input type="checkbox" name="selbst" value="ja">
+      <span>Selbst gemacht, ohne Kinder und Namen.</span></label>
+    <details class="mehr"><summary>Was ich damit bestätige</summary>
+      <p>Selbst gemacht; keine Kinder, keine Gesichter, keine Namen; gesprochen von einem
+        Erwachsenen.</p></details>
+    <button type="submit">Hinzufügen</button>
+    <p class="leise">Der Server verkleinert Bilder und wandelt Ton und Video um. Neu bis zur Freigabe des Eintrags.</p>
+  </form>
+</details>
+{% endif %}
+
+{% if seiten %}
+{# the photos themselves stand next to the preview above #}
+{% if uebrige %}
+<details class="bereich">
+  <summary><span class="name">Weitere Seiten derselben Fotos</span>
+    <span class="marken"><span class="etikett">{{ uebrige|length }}</span></span></summary>
+  {% for x in uebrige %}
+  <p><a href="{{ pfad }}/konto/scans/seite/{{ x.id }}/gross" title="Antippen zum Vergrößern"><img loading="lazy" src="{{ pfad }}/konto/scans/seite/{{ x.id }}/bild" alt="Seite {{ x.nr }}"></a>
+    <br><span class="leise">Seite {{ x.nr }}{% if x.heftstelle %} · {{ stelle_text(x.heftstelle) }}{% endif %} · <a href="{{ pfad }}/konto/scans/{{ x.original_id }}">zum Foto</a></span></p>
+  {% endfor %}
+</details>
+{% endif %}
+{% else %}
+<div class="kasten meldung hinweis" id="fotos">Zu diesem Entwurf liegt <b>kein Foto</b> vor. Fotos, die
+  im Chat des KI-Programms angehängt wurden, kommen nicht auf den Server – bitte dieselben
+  Fotos hier hochladen. Sie kommen ins Scan-Archiv der Klasse und gehören dann zu diesem
+  Entwurf (für die Prüfung, „Weiter scannen“ und das Erkennen doppelter Seiten).</div>
+{% endif %}
+{# with photos already there, more of them are rare: folded #}
+{% if seiten %}<details class="bereich" id="hochladen">
+  <summary><span class="name">＋ Weitere Fotos hochladen</span></summary>{% endif %}
+<form class="{{ 'schmal' if seiten else 'kasten' }}" method="post" action="{{ pfad }}/konto/entwuerfe/{{ e.id }}/scans"
+      enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% with feld_id = "dateien", titel = ("Weitere Fotos" if seiten else "Fotos oder PDF der Heftseite") %}{% include "_fotos_waehlen.html" %}{% endwith %}
+  {% include "_zustimmung.html" %}
+  <button type="submit">Hochladen</button>
+</form>
+{% if seiten %}</details>{% endif %}
+
+{% if e.status == "offen" and not grund and not e.geloescht %}
+{# after checking, approve without scrolling back up (27.11.2026); the
+   button belongs to the form on top (its ticks are checked there) #}
+<div class="aktionsleiste">
+  <button type="submit" form="freigabe">Freigeben</button>
+  <span class="leise">nach dem Vergleich mit dem Foto</span>
+</div>
+{% endif %}
+{% endblock %}

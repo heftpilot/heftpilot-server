@@ -1,0 +1,16 @@
+{# One checkbox before an upload (all upload forms): what the photos are
+   (scans.ZUSTIMMUNG, stored with each scan) and, before the first upload,
+   the contribution conditions as well (bedingungen.beim_hochladen) – one
+   tick instead of two. The label says it short, the whole text is folded
+   right below it. The text sits in a span: the label is a flex row. #}
+{% if not bedingungen_ok %}<input type="hidden" name="bedingungen_mit" value="ja">{% endif %}
+<label class="haken"><input type="checkbox" name="zustimmung" value="ja" required>
+  <span>Nur Heftseiten oder Tafelbilder – ohne Namen, Noten und Buchseiten.{% if not bedingungen_ok %}
+    Beitragsbedingungen gelesen (einmalig, gleich darunter).{% endif %}</span></label>
+{# the conditions on this page, not behind a link: leaving the form lost the
+   photos taken (in the app's web view above all) – 27.11.2026 #}
+<details class="mehr"><summary>Was ich damit bestätige{% if not bedingungen_ok %} – mit den Beitragsbedingungen{% endif %}</summary>
+  <p>{{ zustimmung }}{% if not bedingungen_ok %} Ich habe die Beitragsbedingungen gelesen und
+    halte mich daran:{% endif %}</p>
+  {% if not bedingungen_ok %}<ol>{% for titel, text in bedingungen_punkte() %}
+    <li><b>{{ titel }}:</b> {{ text }}</li>{% endfor %}</ol>{% endif %}</details>

@@ -1,0 +1,162 @@
+{% extends "basis.html" %}
+{% block titel %}Mitglieder – Klasse {{ klasse.name }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }}</p>{% endblock %}
+{% block inhalt %}
+{# on top (27.11.2026): the form is below the list; the anchor opens it (klappen.js) #}
+<p><a class="knopf" href="#einladen">＋ Einladen</a></p>
+
+<h2>Mitglieder ({{ mitglieder|length }})</h2>
+<div class="kasten">
+  {% for m in mitglieder %}
+  <div class="zeile" id="mitglied-{{ m.person.id }}">
+    <span>{{ m.person.anzeigename }}{% if m.person.id == ich %} <b>{{ a("(du)", "(Sie)") }}</b>{% endif %}<br>
+      <span class="leise">{{ m.person.email }} ·
+        {% for r in ["moderator", "eltern", "schueler"] if r in m.rollen %}{{ rollennamen[r] }}{% if not loop.last %}, {% endif %}{% endfor %}
+        {% set leser = "eltern" in m.rollen or "schueler" in m.rollen %}
+        {% if "lehrkraft" in m.rollen %}{% if leser %}, {% endif %}Lehrkraft ({% for f in m.faecher|sort %}{{ fachnamen.get(f, f) }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}
+        {% if "klassenleitung" in m.rollen %}{% if leser or "lehrkraft" in m.rollen %}, {% endif %}Klassenleitung{% endif %}
+        {% if m.seit %}· seit {{ m.seit|zeit("%d.%m.%Y") }}{% endif %}
+        · {{ "gesiezt" if m.person.anrede == "sie" else "geduzt" }}</span></span>
+    <span class="aktionen">
+      {% if not leser %}
+      {# teachers only: no moderator role (entwurf-lehrkraft.md) #}
+      {% elif "moderator" not in m.rollen %}
+      <form class="inline" method="post" action="{{ pfad }}/konto/mitglieder/moderator#mitglied-{{ m.person.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+        <input type="hidden" name="person" value="{{ m.person.id }}">
+        <input type="hidden" name="ja" value="ja">
+        <button type="submit" class="leise">zum Moderator</button>
+      </form>
+      {% elif moderatoren > 1 %}
+      <form class="inline" method="post" action="{{ pfad }}/konto/mitglieder/moderator#mitglied-{{ m.person.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+        <input type="hidden" name="person" value="{{ m.person.id }}">
+        <input type="hidden" name="ja" value="nein">
+        <button type="submit" class="leise">kein Moderator mehr</button>
+      </form>
+      {% elif m.person.id == ich %}
+      <span class="leise">einziger Moderator – um die Rolle abzugeben, erst einen anderen ernennen</span>
+      {% endif %}
+      {% if m.person.id != ich and not ("moderator" in m.rollen and moderatoren <= 1) %}
+      <a class="leise" href="{{ pfad }}/konto/mitglieder/entfernen?klasse={{ klasse.ordner }}&amp;person={{ m.person.id }}">entfernen</a>
+      {% endif %}
+    </span>
+  </div>
+  <details class="aendern">
+    <summary class="leise">{{ "Rolle oder Anrede ändern" if leser or "lehrkraft" in m.rollen or "klassenleitung" in m.rollen else "Anrede ändern" }}</summary>
+    <form method="post" action="{{ pfad }}/konto/mitglieder/anrede#mitglied-{{ m.person.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="person" value="{{ m.person.id }}">
+      {% if m.person.anrede == "sie" %}
+      <input type="hidden" name="anrede" value="du">
+      <button type="submit" class="leise">duzen (Seiten und Mails)</button>
+      {% else %}
+      <input type="hidden" name="anrede" value="sie">
+      <button type="submit" class="leise">siezen (Seiten und Mails)</button>
+      {% endif %}
+    </form>
+    {% if leser %}
+    <form method="post" action="{{ pfad }}/konto/mitglieder/rolle#mitglied-{{ m.person.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="person" value="{{ m.person.id }}">
+      {% if "schueler" in m.rollen %}
+      <input type="hidden" name="rolle" value="eltern">
+      <button type="submit" class="leise">zu Eltern machen</button>
+      {% else %}
+      <input type="hidden" name="rolle" value="schueler">
+      <label class="haken"><input type="checkbox" name="ab16" value="ja" required>
+        ist mindestens 16 Jahre alt</label>
+      <button type="submit" class="leise">zu Schüler ab 16 machen</button>
+      {% endif %}
+    </form>
+    {% endif %}
+    {% if "lehrkraft" in m.rollen or "klassenleitung" in m.rollen %}
+    <form method="post" action="{{ pfad }}/konto/mitglieder/lehrauftrag#mitglied-{{ m.person.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="person" value="{{ m.person.id }}">
+      <div class="haken-liste">
+      {% for f in faecher %}
+      <label class="haken"><input type="checkbox" name="fach_{{ f.id }}" value="ja"{% if f.id in m.faecher %} checked{% endif %}> {{ f.name }}</label>
+      {% endfor %}
+      </div>
+      <label class="haken"><input type="checkbox" name="klassenleitung" value="ja"{% if "klassenleitung" in m.rollen %} checked{% endif %}>
+        Klassenleitung</label>
+      <p class="leise">Ohne Fach und ohne Klassenleitung ist die Lehrkraft nicht mehr in der Klasse.</p>
+      <button type="submit" class="leise">Fächer speichern</button>
+    </form>
+    {% endif %}
+  </details>
+  {% else %}
+  <p class="leise">Noch keine Mitglieder.</p>
+  {% endfor %}
+</div>
+
+{% if offene %}
+<p class="leise">Moderatoren können abschreiben, freigeben und Mitglieder verwalten. Der letzte
+  Moderator bleibt – erst einen anderen ernennen. Wer entfernt wird, bekommt eine kurze Mail; ohne
+  andere Klasse wird das Konto gelöscht.</p>
+
+<details class="bereich" id="offen">
+  <summary><span class="name">Offene Einladungen</span>
+    <span class="marken"><span class="etikett">{{ offene|length }}</span></span></summary>
+  {% for e in offene %}
+  <div class="zeile">
+    <span>{{ e.anzeigename }} · {{ rollennamen[e.rolle] }}{% if e.anrede == "sie" %} · gesiezt{% endif %}{% if e.faecher %} ({% for f in e.faecher %}{{ fachnamen.get(f, f) }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}{% if e.klassenleitung %} · Klassenleitung{% endif %}<br>
+      <span class="leise">{{ e.email }} · gültig bis {{ e.gueltig_bis|zeit("%d.%m.%Y %H:%M") }}</span></span>
+    <form class="inline" method="post" action="{{ pfad }}/konto/mitglieder/zurueckziehen#offen">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="einladung" value="{{ e.id }}">
+      <button type="submit" class="leise">zurückziehen</button>
+    </form>
+  </div>
+  {% endfor %}
+</details>
+{% endif %}
+
+<details class="bereich" id="einladen">
+<summary><span class="name">＋ Einladen</span></summary>
+<form class="schmal" method="post" action="{{ pfad }}/konto/mitglieder/einladen#einladen">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+  <label for="mail">Mailadresse</label>
+  <input id="mail" type="email" name="mail" required autocomplete="off">
+  <label for="name">Name (so sehen ihn die Moderatoren, z. B. „Familie Müller“)</label>
+  <input id="name" type="text" name="name" required maxlength="80">
+  <label for="rolle">Rolle</label>
+  <select id="rolle" name="rolle">
+    <option value="eltern">Eltern – lesen, Heftseiten hochladen</option>
+    <option value="moderator">Moderator – zusätzlich abschreiben, freigeben, einladen</option>
+    <option value="schueler">Schüler ab 16 – lesen</option>
+    <option value="lehrkraft">Lehrkraft – ihre Fächer lesen, freigeben, sperren</option>
+  </select>
+  <label class="haken"><input type="checkbox" name="ab16" value="ja">
+    <span>Nur bei Schülern: mindestens 16 Jahre alt.</span></label>
+  <fieldset class="faecher">
+    <legend>Nur bei Lehrkräften: Fächer in {{ klasse.name }} ({{ klasse.schuljahr }})</legend>
+    {% for f in faecher %}
+    <label class="haken"><input type="checkbox" name="fach_{{ f.id }}" value="ja"> {{ f.name }}</label>
+    {% endfor %}
+    <label class="haken"><input type="checkbox" name="klassenleitung" value="ja">
+      Klassenleitung – liest alle Fächer, freigeben nur in den eigenen</label>
+  </fieldset>
+  <label for="anrede">Anrede in Mails und auf den Seiten</label>
+  <select id="anrede" name="anrede">
+    <option value="">nach Rolle – Lehrkräfte „Sie“, alle anderen „du“</option>
+    <option value="du">du</option>
+    <option value="sie">Sie</option>
+  </select>
+  <p class="leise">Die Einladung gilt {{ gueltig_tage }} Tage. Das Konto entsteht erst, wenn die
+    Person auf der Seite „Beitreten“ zustimmt; bis dahin speichert Heftpilot nur die Adresse,
+    danach (oder nach Ablauf) wird sie gelöscht. Bitte nur Eltern und Lehrkräfte dieser Klasse
+    einladen und Adressen nicht weitergeben. Lehrkräfte gelten für dieses Schuljahr; sie laden
+    niemanden ein und ernennen keine Moderatoren.</p>
+  <button type="submit">Einladung senden</button>
+</form>
+</details>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "basis.html" %}
+{% block titel %}Dopplungen – {{ klasse|klassenname }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a> ›
+  <a href="{{ pfad }}/konto/scans/hefte?klasse={{ klasse.ordner }}">Hefte</a>{% endblock %}
+{% block unter %}<p class="unter">Gleiche Fotos, Vokabeln, Fragen und fast gleiche Einträge – nur Vorschläge</p>{% endblock %}
+{% block inhalt %}
+<div class="kasten">
+  <p class="leise">Heftpilot vergleicht Fotos (auch leicht verschieden aufgenommene) und die freigegebenen Einträge.
+    Ob etwas wirklich doppelt ist, {{ a("entscheidest du", "entscheiden Sie") }}: Korrigieren über „bearbeiten“ (Entwurf),
+    Fotos auf der Seite des Scans löschen, Einträge unter „Versionen“ in den Papierkorb.</p>
+</div>
+{% set namen = {"scan": "Fotos", "vokabel": "Vokabeln", "karte": "Fragen", "eintrag": "Einträge"} %}
+{% for art in ["scan", "vokabel", "karte", "eintrag"] %}
+{% set gruppe = liste|selectattr("art", "equalto", art)|list %}
+{% if gruppe %}
+<h2>{{ namen[art] }} <span class="leise">({{ gruppe|length }})</span></h2>
+<div class="kasten">
+  {% for x in gruppe %}
+  <div class="zeile">
+    <span><b>{{ x.titel }}</b><br>
+      <span>{{ x.begruendung }}</span><br>
+      <span class="leise">Vorschlag: {{ x.vorschlag }}</span>
+      {% if x.fotos %}<span class="mit-bild">{% for y in x.fotos %}<a href="{{ pfad }}/konto/scans/{{ y.original_id }}" title="{{ y.original.heft.name if y.original.heft else '' }}, {{ stelle_teil_text(y) }}"><img
+        class="daumen" loading="lazy" src="{{ pfad }}/konto/scans/seite/{{ y.id }}/bild" alt="{{ stelle_teil_text(y) }}"></a>{% endfor %}</span>{% endif %}
+      {% if x.eintraege %}<span class="leise">{% for d in x.eintraege %}<a href="{{ pfad }}/konto/versionen/?klasse={{ klasse.ordner }}&amp;pfad={{ (d.schluessel ~ '.md')|urlencode }}">{{ d.titel }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</span>{% endif %}</span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endfor %}
+{% if not liste %}
+<div class="kasten"><p>Keine Dopplungen gefunden.</p></div>
+{% endif %}
+{% endblock %}

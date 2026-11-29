@@ -1,0 +1,51 @@
+{% extends "basis.html" %}
+{% block titel %}Was war wann? – Klasse {{ klasse.name }}{% endblock %}
+{% block kopf %}Was war wann?{% endblock %}
+{% block pfad %}<a href="{{ basis }}/{{ klasse.ordner }}/">Klasse {{ klasse.name }}</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }} · {% if von == bis %}{{ von|tag_de }}{% else %}{{ von|datum_de }} bis {{ bis|datum_de }}{% endif %}</p>{% endblock %}
+{% block inhalt %}
+{% set weg = basis ~ "/" ~ klasse.ordner ~ "/zeitraum" %}
+<nav class="wege">
+  {% for label, a, b in schnell %}<a href="{{ weg }}?von={{ a.isoformat() }}&amp;bis={{ b.isoformat() }}{{ auswahl }}"{% if a == von and b == bis %} class="aktiv"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+<form method="get" action="{{ weg }}" class="kasten zeitraum">
+  <label for="von">von</label>
+  <input id="von" type="date" name="von" value="{{ von.isoformat() }}" required>
+  <label for="bis">bis</label>
+  <input id="bis" type="date" name="bis" value="{{ bis.isoformat() }}" required>
+  {% if faecher|length > 1 or gewaehlt %}
+  <fieldset class="faecher">
+    <legend>Nur diese Fächer <span class="leise">(ohne Haken: alle)</span></legend>
+    {% for f, name, n in faecher %}
+    <label class="haken"><input type="checkbox" name="fach" value="{{ f }}"{% if f in gewaehlt %} checked{% endif %}>
+      <span>{{ name }} <span class="leise">({{ n }})</span></span></label>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
+  <button type="submit">Anzeigen</button>
+</form>
+{% if meldung %}<div class="kasten meldung hinweis">{{ meldung }}</div>{% endif %}
+<p class="leise">Gefehlt? Hier steht, was in dieser Zeit ins Heft kam – zum Nachtragen.
+  Hefteinträge stehen beim Tag des Unterrichts, Vokabelseiten an dem Tag, an dem sie
+  hier dazukamen oder ergänzt wurden. Fehlt etwas, hat es noch niemand fotografiert.</p>
+
+{% if tage %}
+<p><a class="knopf" href="{{ weg }}?von={{ von.isoformat() }}&amp;bis={{ bis.isoformat() }}&amp;abschreiben=1{{ auswahl }}">Alle {{ anzahl }} zum Nachtragen ins Heft</a>
+  <a class="knopf nur-browser" href="{{ weg }}.pdf?von={{ von.isoformat() }}&amp;bis={{ bis.isoformat() }}{{ auswahl }}">Als PDF herunterladen</a></p>
+{% for tag, liste in tage.items() %}
+<h2>{{ tag|tag_de }}</h2>
+<ul class="raster">
+  {% for wie, d, _, _, heft in liste %}
+  <li><a href="{{ basis }}/{{ klasse.ordner }}/{{ d.schluessel }}">
+    <b>{{ d.fach.name }}: {{ d.titel }}</b>
+    <span class="leise">{{ heft }}
+      {%- if d.heftseite %} · S. {{ d.heftseite }}{% endif %} · {{ wie }}</span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% endfor %}
+{% else %}
+<div class="kasten">In dieser Zeit ist nichts Neues dazugekommen. Vielleicht hat die Seite
+  noch niemand fotografiert – die Heftcrew der Klasse weiß, wer an der Reihe ist.</div>
+{% endif %}
+{% endblock %}

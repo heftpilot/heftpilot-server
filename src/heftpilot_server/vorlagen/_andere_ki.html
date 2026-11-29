@@ -1,0 +1,62 @@
+{# Transcribing with another AI program (ChatGPT, Gemini …) – on top of the
+   editor, open for a new transcription (27.11.2026: folded below the form it
+   was not found): the photo to share or download, the long prompt (with or
+   without video), the answer into „Text der Abschrift“ below. #}
+<details class="bereich" id="andere-ki"{% if (fotos or scan_liste) and not weiter %} open{% endif %}>
+  <summary><span class="name">Mit einer anderen KI abschreiben</span>
+    <span class="marken"><span class="etikett">ChatGPT, Gemini …</span></span></summary>
+  <p>Für jedes KI-Programm, das Fotos lesen kann – auch die kostenlosen Versionen von
+    ChatGPT, Gemini oder Le Chat:</p>
+  <ol>
+    {% set ids %}{% for x in fotos %}{{ x.id }}{% if not loop.last %},{% endif %}{% endfor %}{% endset %}
+    {% if fotos %}
+    <li>{% if fotos|length > 1 %}<b>Alle {{ fotos|length }} Fotos in dieser Reihenfolge</b>{% else %}Das Foto der Heftseite{% endif %}
+      ins KI-Programm geben – am einfachsten als ein PDF:<br>
+      {# in the app: its web view saves no files – the app catches
+         data-app-teilen, loads the file with the session and opens the share sheet #}
+      <a class="knopf nur-app" data-app-teilen href="{{ pfad }}/konto/bearbeiten/fotos.pdf?klasse={{ klasse.ordner }}&amp;fotos={{ ids }}">{% if fotos|length > 1 %}Alle {{ fotos|length }} Teile teilen (an die KI-App){% else %}Foto teilen (an die KI-App){% endif %}</a>
+      <a class="knopf nur-browser" hidden data-teilen href="{{ pfad }}/konto/bearbeiten/fotos.pdf?klasse={{ klasse.ordner }}&amp;fotos={{ ids }}">An KI-App teilen (PDF)</a>
+      <a class="knopf nur-browser" href="{{ pfad }}/konto/bearbeiten/fotos.pdf?klasse={{ klasse.ordner }}&amp;fotos={{ ids }}" download>{% if fotos|length > 1 %}Alle {{ fotos|length }} Teile als PDF{% else %}Foto als PDF herunterladen{% endif %}</a>
+      <span class="leise nur-browser">oder als <a href="{{ pfad }}/konto/bearbeiten/fotos.zip?klasse={{ klasse.ordner }}&amp;fotos={{ ids }}">ZIP mit Bildern</a>
+        ({% for x in fotos %}teil-{{ loop.index }}.jpg{% if not loop.last %}, {% endif %}{% endfor %})
+        · einzeln (z. B. für Copilot): {% for x in fotos %}<a href="{{ pfad }}/konto/scans/seite/{{ x.id }}/bild" download="teil-{{ loop.index }}.jpg">Teil {{ loop.index }}</a>{% if not loop.last %} · {% endif %}{% endfor %}{% for o in pdfs %}{% if loop.first %} · Original-PDF:{% endif %}
+        <a href="{{ pfad }}/konto/scans/{{ o.id }}/datei" target="_blank" rel="noopener">{{ o.dateiname or "PDF" }}</a>{% endfor %}</span></li>
+    {% else %}
+    <li>Dasselbe Foto der Heftseite ins KI-Programm geben{% if scan_liste %} –
+      {% for sid in scan_liste %}<a class="nur-browser" href="{{ pfad }}/konto/scans/{{ sid }}/datei" download>Foto {{ loop.index }} herunterladen</a><a class="nur-app" data-app-teilen href="{{ pfad }}/konto/scans/{{ sid }}/datei">Foto {{ loop.index }} teilen</a>{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}.</li>
+    {% endif %}
+    <li>Den Prompt darunter kopieren („kopieren“) und dazu ins KI-Programm geben.</li>
+    <li>Die Antwort der KI komplett kopieren und unten ins Feld <b>„Text der Abschrift“</b>
+      einfügen (den alten Text ersetzen), dann „Prüfen und Vorschau“. Erklärsätze und
+      Codeblock der KI entfernt Heftpilot selbst.</li>
+  </ol>
+  {# both prompts are on the page; the checkbox shows one (CSS, no script) #}
+  {% if not markdown or "art: vokabeln" not in markdown %}
+  <input type="checkbox" id="mit_video" class="umschalter">
+  <label for="mit_video" class="haken">Lehrvideo und Bilder vorschlagen lassen</label>
+  <details class="mehr"><summary>Mehr dazu</summary>
+    <p>Ein kurzes YouTube-Video und wenige Bilder oder Töne von Wikimedia Commons an passenden
+      Karten (holt Heftpilot beim Speichern); vor dem Freigeben bitte ansehen.</p></details>
+  {% endif %}
+  <div class="ohne-video">
+  <label for="ki_prompt">Prompt zum Kopieren</label>
+  <div class="mit-knopf">
+    <textarea id="ki_prompt" rows="8" readonly>{{ ki_prompt }}</textarea>
+    <button type="button" class="kopieren" data-kopieren="ki_prompt" hidden
+            title="Prompt kopieren">⧉ kopieren</button>
+  </div>
+  </div>
+  <div class="mit-video">
+  <label for="ki_prompt_video">Prompt zum Kopieren (mit Lehrvideo)</label>
+  <div class="mit-knopf">
+    <textarea id="ki_prompt_video" rows="8" readonly>{{ ki_prompt_video }}</textarea>
+    <button type="button" class="kopieren" data-kopieren="ki_prompt_video" hidden
+            title="Prompt kopieren">⧉ kopieren</button>
+  </div>
+  </div>
+  {# right below the prompt (27.11.2026): no scrolling past photo and file name #}
+  <p><button type="button" class="klein" data-einfuegen="markdown" hidden>Antwort der KI einfügen ↓</button>
+    <span class="leise">– nachdem {{ a("du", "Sie") }} die Antwort in der KI kopiert {{ a("hast", "haben") }}; sie kommt ins Feld „Text der Abschrift“.</span></p>
+  <p class="leise">Das Foto geht dabei an den Anbieter des KI-Programms. Nur Fotos ohne Namen
+    und Noten verwenden.</p>
+</details>

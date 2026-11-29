@@ -1,0 +1,159 @@
+{% extends "basis.html" %}
+{% block titel %}{{ heft.fach.name }} – {{ heft.name }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a> ›
+  <a href="{{ pfad }}/konto/scans/hefte?klasse={{ klasse.ordner }}">Hefte</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }} · nach {{ "Seite" if heft.ordnung == "seite" else "Datum" }}{% if heft.abgeschlossen %} · abgeschlossen{% endif %}</p>{% endblock %}
+{% block inhalt %}
+{# the same row of ways as on the reading and draft pages #}
+<nav class="wege">
+  <a href="{{ pfad }}/konto/lesen/{{ klasse.ordner }}/{{ heft.fach_id }}/">Lesen</a>
+  <a href="{{ pfad }}/konto/scans/?klasse={{ klasse.ordner }}&amp;heft={{ heft.id }}#heft-{{ heft.id }}">Hierher hochladen</a>
+  <a href="{{ pfad }}/konto/scans/abschreiben?klasse={{ klasse.ordner }}">Abschreiben (alle Hefte)</a>
+  <a href="{{ pfad }}/konto/hilfe">Hilfe zum Aufbau</a>
+</nav>
+{% set stellen = liste|length - zahlen.zuordnen - zahlen.ausgelassen %}
+<div class="kasten">
+  <p><b>{{ zahlen.erledigt }} von {{ stellen }} Stelle{% if stellen != 1 %}n{% endif %} abgeschrieben und freigegeben</b>{% if zahlen.zuordnen %}
+    · <a href="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/zuordnen">{{ zahlen.zuordnen }} Seite{% if zahlen.zuordnen != 1 %}n{% endif %} noch nicht zugeordnet – zuordnen</a>{% endif %}{% if zahlen.ausgelassen %}
+    · <a href="#nicht-abschreiben">{{ zahlen.ausgelassen }} nicht abzuschreiben</a>{% endif %}</p>
+  <p class="leise">✓ erledigt · ● abschreiben · ↻ neuer Stand vergleichen · ◐ wartet auf Freigabe
+    · ? Seitenzahl bzw. Datum fehlt · – nicht abzuschreiben</p>
+</div>
+
+{% set zeichen = {"zuordnen": "?", "abschreiben": "●", "vergleichen": "↻", "freigeben": "◐", "erledigt": "✓", "ausgelassen": "–"} %}
+{% set texte = {"zuordnen": "zuordnen", "abschreiben": "abschreiben", "vergleichen": "vergleichen", "freigeben": "prüfen", "erledigt": "", "ausgelassen": ""} %}
+{% macro zeile(a) %}
+  {% set st = a.seite.heftstelle %}
+  <div class="zeile stand-{{ a.stand }}" id="zeile-{{ a.seite.id }}"{% if a.abschrift %} data-id="{{ a.abschrift.id }}"{% endif %}>
+    <span class="mit-bild">{% if a.abschrift %}<span class="griff" title="ziehen zum Umsortieren" aria-hidden="true">≡</span>{% endif %}<input type="checkbox" name="zeile_{{ a.seite.id }}" value="ja" class="zeile-haken" aria-label="markieren"><span class="zeichen" title="{{ a.stand }}">{{ zeichen[a.stand] }}</span>
+      {% for y in a.teile or [a.seite] %}<a href="{{ pfad }}/konto/scans/{{ y.original_id }}?zurueck=heft"><img
+        class="daumen" loading="lazy" src="{{ pfad }}/konto/scans/seite/{{ y.id }}/bild" alt=""></a>{% endfor %}
+      <span><b>{{ stelle_text(st) if st else "ohne Stelle" }}</b>{% if a.teile|length > 1 %} ({{ a.teile|length }} Fotos){% endif %}<br>
+        <span class="leise">{% if a.stand == "ausgelassen" %}nicht abschreiben: {{ gruende.get(a.seite.ohne_abschrift, a.seite.ohne_abschrift) if a.seite.ohne_abschrift else "–" }}{% if a.abschrift %} · „{{ a.abschrift.titel }}“{% endif %}{% elif a.abschrift %}„{{ a.abschrift.titel }}“{% elif a.stand == "zuordnen" %}{{ a.seite.original.dateiname or "Scan" }}{% if (a.seite.original.seiten or 1) > 1 %}, Seite {{ a.seite.nr }}{% endif %}{% else %}noch keine Abschrift{% endif %}</span></span></span>
+    {% if a.stand == "zuordnen" %}<a class="knopf klein" href="{{ pfad }}/konto/scans/{{ a.seite.original_id }}?zurueck=heft">zuordnen</a>
+    {% elif a.stand in ("abschreiben", "vergleichen") %}<span class="aktionen">{% if a.stand == "vergleichen" %}<button type="submit" class="klein" formaction="{{ pfad }}/konto/scans/stimmt-so" name="seite" value="{{ a.seite.id }}" title="Das neue Foto bringt nichts Neues – zur Abschrift nehmen">stimmt so</button>{% endif %}<a class="knopf klein" href="{{ pfad }}/konto/bearbeiten/?klasse={{ klasse.ordner }}&amp;scan={{ a.seite.original_id }}&amp;seite={{ a.seite.nr }}">{{ texte[a.stand] }}</a></span>
+    {% elif a.stand == "freigeben" %}<a class="knopf klein" href="{{ pfad }}/konto/entwuerfe/{{ a.entwurf.id }}">prüfen</a>
+    {% elif a.abschrift %}{% if a.abschrift.status == "freigegeben" %}<a class="leise" href="{{ pfad }}/konto/lesen/{{ klasse.ordner }}/{{ a.abschrift.schluessel }}">lesen</a> · {% endif %}<a class="leise" href="{{ pfad }}/konto/bearbeiten/?klasse={{ klasse.ordner }}&amp;pfad={{ (a.abschrift.schluessel ~ '.md')|urlencode }}">bearbeiten</a>{% endif %}
+    {% if a.abschrift %}<span class="pfeile"><button type="submit" class="leise pfeil" formaction="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/ordnen#thema-{{ a.abschrift.thema_id or 'ohne' }}" name="schieben" value="eintrag:{{ a.abschrift.id }}:hoch" title="nach oben">↑</button><button type="submit" class="leise pfeil" formaction="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/ordnen#thema-{{ a.abschrift.thema_id or 'ohne' }}" name="schieben" value="eintrag:{{ a.abschrift.id }}:runter" title="nach unten">↓</button></span>{% endif %}
+  </div>
+{% endmacro %}
+<form method="post" action="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/zusammen">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{# Enter in this form does nothing (a disabled first button): every action needs its own click #}
+<button type="submit" disabled hidden aria-hidden="true"></button>
+{# one folded area per topic (23.10.2026: all open was too long); the title
+   counts what is still to do; the arrows and the way back after deleting a
+   scan come back with #thema-… or #zeile-…, which opens it (klappen.js) #}
+{% set mit_zeilen = gruppen|selectattr("1")|list %}
+{% for t, aufgaben in gruppen if aufgaben or t %}
+{% set offen_hier = aufgaben|rejectattr("stand", "in", ["erledigt", "ausgelassen"])|list|length %}
+<details class="bereich thema" id="thema-{{ t.id if t else 'ohne' }}"{% if mit_zeilen|length == 1 and aufgaben %} open{% endif %}>
+  <summary><span class="name">{{ anzeige(t) }}</span>
+    <span class="marken">{% if offen_hier %}<span class="etikett wichtig">{{ offen_hier }} offen</span>{% endif %}<span class="etikett">{{ aufgaben|length }} Stelle{% if aufgaben|length != 1 %}n{% endif %}</span>
+  {% if t and themen|length > 1 %}<span class="pfeile"><button type="submit" class="leise pfeil" formaction="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/ordnen#thema-{{ t.id }}" name="schieben" value="thema:{{ t.id }}:hoch" title="Thema nach oben">↑</button><button type="submit" class="leise pfeil" formaction="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/ordnen#thema-{{ t.id }}" name="schieben" value="thema:{{ t.id }}:runter" title="Thema nach unten">↓</button></span>{% endif %}</span></summary>
+<div data-ziehen="eintrag" data-thema="{{ t.id if t else 'ohne' }}">
+  {% for a in aufgaben %}{{ zeile(a) }}{% else %}<p class="leise">Noch keine Einträge – Zeilen anhaken und unten „in Thema …“.</p>{% endfor %}
+</div>
+</details>
+{% else %}
+{% if not ausgelassen %}<div class="kasten"><p class="leise">In diesem Heft gibt es noch keine Scans.</p></div>{% endif %}
+{% endfor %}
+{% if ausgelassen %}
+{# pages with nothing to transcribe, each with its reason; undone on the scan page #}
+<details class="bereich" id="nicht-abschreiben">
+  <summary><span class="name">Nicht abzuschreiben</span>
+    <span class="marken"><span class="etikett">{{ ausgelassen|length }} Seite{% if ausgelassen|length != 1 %}n{% endif %}</span></span></summary>
+  <p class="leise">Beim Zuordnen als „nicht abschreiben“ gekennzeichnet – hier ist nichts zu tun.
+    Rückgängig: Foto antippen, dort „doch abschreiben“.</p>
+  {% for a in ausgelassen %}{{ zeile(a) }}{% endfor %}
+</details>
+{% endif %}
+{% if liste %}
+{# bar only once a row is ticked (27.11.2026); without :has it stays visible as before #}
+<p class="leise nur-ohne-auswahl">Zeilen anhaken – dann erscheinen hier die Knöpfe für Thema, Heft, Wochenplan oder Test.</p>
+<div class="aktionsleiste nach-auswahl">
+  <div class="aktion">
+    <label for="ziel-thema">Markierte in Thema</label>
+    <select id="ziel-thema" name="ziel_thema" class="kurz">
+      {% for t in themen %}<option value="{{ t.id }}">{{ anzeige(t) }}</option>{% endfor %}
+      <option value="ohne">ohne Thema</option>
+    </select>
+    <button type="submit" class="klein" formaction="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/thema-zuweisen">zuweisen</button>
+  </div>
+  {% if andere_hefte %}
+  <div class="aktion">
+    <label for="ziel-heft">Markierte in Heft</label>
+    <select id="ziel-heft" name="ziel_heft" class="kurz">
+      {% for x in andere_hefte %}<option value="{{ x.id }}">{{ x.name }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="klein" formaction="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/eintraege-verschieben">verschieben</button>
+  </div>
+  {% endif %}
+  <details class="aktion">
+    {# two words only: Wochenplan and Schulaufgabe/Test (27.11.2026) #}
+    <summary>Markierte in Wochenplan oder Test …</summary>
+    <p class="leise">Die markierten Einträge stehen bis zum Datum ganz oben in der App
+      (<a href="{{ pfad }}/konto/scans/hervorheben?klasse={{ klasse.ordner }}">alle Wochenpläne und Tests</a>).</p>
+    <label for="anlass-id">Wochenplan oder Schulaufgabe/Test</label>
+    <select id="anlass-id" name="anlass_id" class="kurz">
+      {% for x in anlaesse %}<option value="{{ x.id }}">{{ x.anlass }} (bis {{ x.bis.strftime("%d.%m.") }})</option>{% endfor %}
+      <option value="neu">neue Schulaufgabe/neuer Test …</option>
+    </select>
+    <label for="anlass-neu">Name der Schulaufgabe/des Tests</label>
+    <input id="anlass-neu" type="text" name="anlass" maxlength="80" placeholder="z. B. Schulaufgabe Englisch">
+    <label for="anlass-bis">bis</label>
+    <input id="anlass-bis" type="date" name="bis" class="kurz">
+    <button type="submit" class="klein" formaction="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/hervorheben">übernehmen</button>
+  </details>
+  {% if liste|length > 1 %}
+  <details class="aktion">
+    <summary>Mehrere Seiten sind ein Eintrag …</summary>
+    <p class="leise">Z. B. ein Arbeitsblatt über S. 1–3: die markierten Seiten werden Teile der
+      ersten markierten Stelle, dann öffnet der Editor mit allen Fotos.</p>
+    <label class="haken"><input type="checkbox" name="ein_eintrag" value="ja">
+      Ja, die markierten Seiten sind <b>ein</b> Eintrag.</label>
+    <button type="submit" class="klein">zusammenfassen und abschreiben</button>
+  </details>
+  {% endif %}
+</div>
+{% endif %}
+</form>
+
+<details class="bereich" id="themen"{% if not themen %} open{% endif %}>
+  <summary><span class="name">Themen dieses Hefts</span>
+    <span class="marken"><span class="etikett">{{ themen|length }}</span></span></summary>
+  <p class="leise">Nummeriert wie Kapitel im Buch (1, 2.3, I.5) – danach wird sortiert; ohne
+    Nummer stehen sie am Ende. Beim Abschreiben schlägt die KI das Thema aus der Überschrift vor.</p>
+  <div data-ziehen="thema">
+  {% for t in themen %}
+  <details class="umbenennen zeile" data-id="{{ t.id }}">
+    <summary><span class="griff" title="ziehen zum Umsortieren" aria-hidden="true">≡</span> ✎ {{ anzeige(t) }}</summary>
+    <form method="post" action="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/thema#themen" class="schmal">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="thema" value="{{ t.id }}">
+      <label for="tn-{{ t.id }}">Nummer</label>
+      <input id="tn-{{ t.id }}" type="text" name="nummer" value="{{ t.nummer or '' }}" maxlength="20" class="kurz">
+      <label for="tname-{{ t.id }}">Name</label>
+      <input id="tname-{{ t.id }}" type="text" name="name" value="{{ t.name }}" maxlength="80" required>
+      <button type="submit" class="leise" name="aktion" value="aendern">speichern</button>
+      <button type="submit" class="leise" name="aktion" value="loeschen">löschen (nur leer)</button>
+    </form>
+  </details>
+  {% endfor %}
+  </div>
+  <form method="post" action="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/thema#themen" class="schmal">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="aktion" value="anlegen">
+    <h3>＋ Neues Thema</h3>
+    <label for="neu-nummer">Nummer (optional)</label>
+    <input id="neu-nummer" type="text" name="nummer" maxlength="20" placeholder="z. B. I.5 oder 1" class="kurz">
+    <label for="neu-name">Name</label>
+    <input id="neu-name" type="text" name="name" maxlength="80" required placeholder="z. B. Römische Zahlzeichen, Unit 1 – Familie">
+    <button type="submit">Thema anlegen</button>
+  </form>
+</details>
+<p><a href="{{ pfad }}/konto/entwuerfe/papierkorb?klasse={{ klasse.ordner }}">Papierkorb der Klasse</a>
+  <span class="leise">– aus der App genommene Einträge und gelöschte Entwürfe</span></p>
+<div id="ordnen" data-url="{{ pfad }}/konto/scans/hefte/{{ heft.id }}/ordnen" data-csrf="{{ csrf }}" hidden></div>
+<script src="{{ pfad }}/konto/scans/ordnen.js?v={{ ordnen_version }}" defer></script>
+{% endblock %}

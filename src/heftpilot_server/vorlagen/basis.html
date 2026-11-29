@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block titel %}Heftpilot{% endblock %} – Heftpilot</title>
+{% block meta %}{% endblock %}
+<style>
+  /* wie die Startseite (www.heftpilot.de): blauer Kopf, Papier, Kästen;
+     für Kinder mit LRS etwas größer, klare Abstände, linksbündig, nichts kursiv */
+  :root {
+    --blau: #2563EB; --hell: #EFF5FF; --text: #1f2937; --grau: #5b6472;
+    --papier: #FBF7EE; --linie: #dbe4f3; --karte: #fff; --link: #1d4ed8; --h2: #2563EB;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --hell: #16213a; --text: #e5e7eb; --grau: #a3abb8; --papier: #0f1626;
+      --linie: #24324f; --karte: #18223a; --link: #93c5fd; --h2: #7fb0ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--papier); color: var(--text);
+    /* 18 px am Handy bis 20 px am großen Bildschirm */
+    font: clamp(18px, 16px + 0.3vw, 20px)/1.65 system-ui, -apple-system, "Segoe UI", Roboto,
+          sans-serif;
+    letter-spacing: 0.01em; word-spacing: 0.06em;
+  }
+  a { color: var(--link); text-underline-offset: 0.2em; }
+  em, i { font-style: normal; text-decoration: underline; text-decoration-thickness: 1px; }
+  /* fließend: wächst mit dem Fenster bis 1600 px, der Rand wächst mit;
+     Textzeilen bleiben trotzdem kurz (.text) */
+  .innen { max-width: 1600px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 56px); }
+
+  header {
+    background: linear-gradient(160deg, #2563EB, #60A5FA); color: #fff;
+    padding: 18px 0 28px; border-radius: 0 0 28px 28px;
+  }
+  header .marke { display: flex; gap: 14px; align-items: center; }
+  header img { width: 56px; height: 56px; border-radius: 14px; flex: none;
+               box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+  header .name { font-weight: 600; font-size: 1rem; opacity: .95; }
+  header nav { font-size: .9rem; opacity: .95; }
+  header nav a { color: #fff; display: inline-block; padding: 2px 0; }
+  header h1 { margin: 16px 0 0; font-size: 1.7rem; line-height: 1.25; }
+  header .unter { margin: 6px 0 0; font-size: 1rem; opacity: .95; }
+  header .konto { margin-left: auto; font-size: .85rem; text-align: right; opacity: .95; }
+  header .konto a { color: #fff; }
+  /* in the app's web view (27.11.2026): the app has its own bar – no logo and
+     brand, a smaller title, so the page starts higher up */
+  .in-app header { padding: 8px 0 14px; border-radius: 0 0 18px 18px; }
+  .in-app header img, .in-app header .name { display: none; }
+  .in-app header h1 { margin-top: 4px; font-size: 1.35rem; }
+
+  /* Formulare (Konto) */
+  label { display: block; font-weight: 600; margin: 0 0 6px; }
+  input[type=email], input[type=text], input[type=password], input[type=number], input[type=date], select {
+    width: 100%; font: inherit; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px;
+    border: 1px solid var(--linie); background: var(--karte); color: var(--text); }
+  select { font-size: .95rem; }
+  /* iOS Safari: a date field keeps its own width and grows out of the box */
+  input[type=date] { -webkit-appearance: none; appearance: none; min-width: 0;
+    max-width: 100%; display: block; min-height: 2.9em; }
+  input[type=date].kurz { display: inline-block; }
+  input[type=file] { font: inherit; max-width: 100%; margin-bottom: 8px; }
+  textarea { width: 100%; font: .9rem/1.45 ui-monospace, monospace; padding: 10px 12px;
+    border-radius: 10px; margin-bottom: 12px; border: 1px solid var(--linie);
+    background: var(--karte); color: var(--text); }
+  label.haken { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+  label.haken input { width: 1.3em; height: 1.3em; flex: none; margin-top: .25em; }
+  /* in the app's parents' area (WebView): no downloads – it keeps no files */
+  .in-app .nur-browser { display: none !important; }
+  /* !important: a .knopf sets display itself and showed app-only buttons in
+     the browser (27.11.2026) */
+  .nur-app { display: none !important; }
+  .in-app .nur-app { display: revert !important; }
+  .in-app .knopf.nur-app { display: inline-block !important; }
+  /* a checkbox says it short; the whole text folded below it */
+  details.mehr { margin: -2px 0 10px calc(1.3em + 10px); }
+  details.mehr > summary { cursor: pointer; color: var(--link); font-size: .85rem; }
+  details.mehr > p { margin: 4px 0 0; color: var(--grau); font-size: .9rem; }
+  .diff { font-family: ui-monospace, monospace; font-size: .85rem; white-space: pre-wrap;
+          overflow-x: auto; }
+  .diff .plus { background: rgba(22, 163, 74, .15); }
+  .diff .minus { background: rgba(185, 28, 28, .15); text-decoration: line-through; }
+  .diff .stelle { color: var(--grau); }
+  /* stays in view: after a click the page jumps back to where one was */
+  .meldungen { position: sticky; top: 8px; z-index: 5; max-height: 25vh; overflow: auto; }
+  .meldungen .kasten { box-shadow: 0 4px 12px rgba(0,0,0,.12); position: relative;
+                       padding-right: 44px; }
+  /* ✕ closes a message – a hidden checkbox, no script needed */
+  .meldung .schliessen { position: absolute; top: 6px; right: 10px; cursor: pointer;
+                         font-size: 1.1em; line-height: 1; padding: 4px 6px; opacity: .7; }
+  .meldung .schliessen:hover { opacity: 1; }
+  .meldung:has(.schliessen input:checked) { display: none; }
+  .meldung.ok { border-color: #16a34a; }
+  .meldung.hinweis { border-color: #d97706; }
+  .meldung.fehler { border-color: #b91c1c; }
+  .geheim { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.3em;
+            letter-spacing: .05em; user-select: all; }
+  .qr svg { display: block; max-width: 100%; height: auto; }
+  /* buttons a little smaller than the (large, for reading) text, so they do
+     not outweigh the page – the same size as the rows of ways */
+  button, .knopf { font: inherit; font-size: .9rem; font-weight: 600; line-height: 1.35;
+                   padding: 9px 18px; border-radius: 12px;
+                   border: none; background: var(--blau); color: #fff; cursor: pointer;
+                   display: inline-block; text-decoration: none; margin-top: 12px; }
+  button.leise { background: transparent; color: var(--link); border: 1px solid var(--linie);
+                 padding: 6px 14px; font-weight: 400; margin-top: 0; font-size: .85rem; }
+  button.gefahr { background: #b91c1c; }
+  button[hidden], [hidden] { display: none !important; }
+  /* small blue buttons for actions in lists and action bars – all the same size */
+  button.klein, .knopf.klein { padding: 6px 14px; font-size: .85rem; margin-top: 0;
+                               border-radius: 10px; background: var(--blau); color: #fff;
+                               font-weight: 600; }
+  .zeile { display: flex; gap: 12px; align-items: center; justify-content: space-between;
+           flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--linie); }
+  .zeile:last-child { border-bottom: none; }
+  form.inline { display: inline; margin: 0; }
+  .haken-liste { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  fieldset.neues-heft { border: 1px solid var(--linie); border-radius: 12px; margin: 12px 0;
+                        padding: 4px 12px 12px; }
+  details.umbenennen summary { cursor: pointer; color: var(--blau); list-style: none; }
+  details.umbenennen[open] { flex-basis: 100%; }
+  input.kurz { width: auto; max-width: 14em; display: inline-block; margin: 0; }
+  /* two prompts in the editor, a checkbox before them shows one (no script) */
+  input.umschalter { width: auto; margin-right: 6px; }
+  .mit-video { display: none; }
+  input.umschalter:checked ~ .ohne-video { display: none; }
+  input.umschalter:checked ~ .mit-video { display: block; }
+  .mit-knopf { position: relative; }
+  .mit-knopf textarea { padding-right: 110px; }
+  button.kopieren { position: absolute; top: 8px; right: 8px; margin: 0; padding: 6px 12px;
+                    font-size: .9em; }
+  .zeichen { font-size: 1.3em; width: 1.4em; text-align: center; flex: none; }
+  .stand-erledigt .zeichen { color: #16a34a; }
+  .stand-ausgelassen { opacity: .7; }
+  .meldung-klein { margin: 0 0 8px; }
+  .stand-abschreiben .zeichen, .stand-zuordnen .zeichen { color: #b91c1c; }
+  .stand-vergleichen .zeichen, .stand-freigeben .zeichen { color: #d97706; }
+  /* scan page: pages to tick, one bar of actions for all ticked */
+  .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+  .kachel-seite { position: relative; display: block; border: 2px solid var(--linie);
+                  border-radius: 10px; padding: 6px; background: var(--karte, #fff); cursor: pointer;
+                  font-weight: 400; }
+  .kachel-seite input { position: absolute; top: 10px; left: 10px; width: 1.4em; height: 1.4em; }
+  .kachel-seite img { width: 100%; height: 150px; object-fit: cover; object-position: top;
+                      border-radius: 6px; display: block; margin-bottom: 4px; }
+  .kachel-seite:has(input:checked) { border-color: var(--blau); box-shadow: 0 0 0 2px var(--blau); }
+  .kachel-seite.zugeordnet { border-style: dashed; }
+  .aktionsleiste { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap;
+                   gap: 8px 16px; align-items: end; margin-top: 12px; padding: 10px 12px;
+                   background: var(--karte, #fff); border: 1px solid var(--linie);
+                   border-radius: 12px; box-shadow: 0 -4px 12px rgba(0,0,0,.08); }
+  .aktion { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
+  .nur-ohne-auswahl { display: none; }
+  form:not(:has(.zeile-haken:checked)) .nach-auswahl { display: none; }
+  form:not(:has(.zeile-haken:checked)) .nur-ohne-auswahl { display: block; }
+  /* a photo big over the page (klappen.js, 27.11.2026): scrolls in both
+     directions, the page and its form stay underneath */
+  .bild-gross { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.88);
+                overflow: auto; touch-action: pan-x pan-y pinch-zoom; }
+  .bild-gross img { display: block; max-width: none; width: 100%; height: auto; margin: 0 auto; }
+  @media (min-width: 900px) { .bild-gross img { width: auto; max-width: 100%; } }
+  .bild-gross .zu { position: fixed; top: 10px; right: 10px; z-index: 51; font-size: 1.3rem;
+                    width: 44px; height: 44px; border-radius: 50%; padding: 0; }
+  /* a draft: photo and preview together, side by side from 900 px (27.11.2026) */
+  .vergleich { display: grid; gap: 0 24px; }
+  .vergleich-fotos img { max-width: 100%; height: auto; }
+  @media (min-width: 900px) {
+    .vergleich:has(.vergleich-fotos) { grid-template-columns: 1fr 1fr; align-items: start; }
+    .vergleich-fotos { position: sticky; top: 8px; }
+  }
+  details.aktion > summary { cursor: pointer; color: var(--blau); padding: 8px 0; }
+  details.aktion[open] { flex-basis: 100%; flex-direction: column; align-items: stretch; }
+  .seite-einzeln img { max-width: 100%; }
+  pre { overflow-x: auto; max-width: 100%; font-size: .85rem; background: var(--hinter, transparent);
+        border: 1px solid var(--linie); border-radius: 8px; padding: 10px; }
+  /* editor: the photos of the spot next to the text (PC), above it (phone) */
+  .fotos-spalte > summary { cursor: pointer; color: var(--blau); padding: 8px 0; }
+  .fotos-spalte figure { margin: 0 0 12px; }
+  .fotos-spalte img { display: block; width: 100%; }
+  /* on a phone a smaller picture above the field – tap to enlarge (27.11.2026) */
+  @media (max-width: 899px) {
+    .fotos-spalte img { width: auto; max-width: 100%; max-height: 32vh; object-fit: contain; }
+  }
+  @media (min-width: 900px) {
+    .mit-fotos:has(> .fotos-spalte) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                 gap: 20px; align-items: start; }
+    .fotos-spalte { position: sticky; top: 12px; max-height: calc(100vh - 24px);
+                    overflow: auto; }
+    .mit-fotos textarea#markdown { min-height: 70vh; }
+  }
+  @media (min-width: 900px) {
+    .seite-einzeln { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+                     gap: 20px; align-items: start; }
+    .seite-bedienung { position: sticky; top: 12px; }
+    .kachel-seite img { height: 190px; }
+  }
+  /* inline-block: touch-action does not work on inline elements (phones scroll instead) */
+  .griff { display: inline-block; cursor: grab; touch-action: none; user-select: none;
+           -webkit-user-select: none; padding: 8px 10px; margin: -8px 0; font-size: 1.3em;
+           line-height: 1; color: var(--link); }
+  [data-ziehen="eintrag"] { min-height: 44px; }
+  .zieht { opacity: .5; outline: 2px dashed var(--blau); }
+  .ablage { outline: 3px dashed var(--blau); outline-offset: 4px; }
+  .pfeile { display: inline-flex; gap: 2px; }
+  button.pfeil { padding: 2px 8px; margin: 0; font-size: .9em; }
+  input.zeile-haken { width: 1.3em; height: 1.3em; flex: none; margin: 0; }
+  .mit-bild { display: flex; gap: 10px; align-items: center; }
+  img.daumen { width: 56px; height: 56px; object-fit: cover; border-radius: 6px;
+               border: 1px solid var(--linie); }
+  .aktionen { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+  .schmal { max-width: 560px; }
+
+  main { padding: 24px 0 36px; }
+  h2 { font-size: 1.3rem; line-height: 1.35; margin: 30px 0 10px; color: var(--h2); }
+  h3 { font-size: 1.1rem; margin: 22px 0 6px; }
+  p, ul, ol { margin: 0 0 14px; }
+  li { margin: 4px 0; }
+  .kasten { background: var(--karte); border: 1px solid var(--linie); border-radius: 16px;
+            padding: 14px 18px; margin: 14px 0; }
+  .leise { color: var(--grau); font-size: .9rem; }
+  img, video { max-width: 100%; height: auto; border-radius: 10px; }
+  audio { width: 100%; }
+  code { background: var(--hell); padding: 1px 6px; border-radius: 6px; font-size: .92em; }
+
+  /* Auswahl (Fächer, Einträge): ganze Kästen sind Links */
+  .raster { list-style: none; padding: 0; margin: 0;
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+            gap: 14px; }
+  .raster li { margin: 0; }
+  .raster a { display: block; height: 100%; min-height: 3rem; padding: 14px 18px;
+              text-decoration: none; color: var(--text); background: var(--karte);
+              border: 1px solid var(--linie); border-radius: 16px; }
+  .raster a:hover, .raster a:focus { border-color: var(--blau); outline: none;
+                                     box-shadow: 0 0 0 2px var(--blau); }
+  .raster b { display: block; font-size: 1.05rem; color: var(--h2); margin-bottom: 2px; }
+
+  /* Übersicht (/konto/): je Klasse ein Block zum Aufklappen, darin Kacheln –
+     am Handy zwei nebeneinander, am Desktop bis zu sechs in einer Reihe */
+  details.klasse, details.bereich { background: var(--karte); border: 1px solid var(--linie);
+                   border-radius: 16px; padding: 0 18px; margin: 14px 0; }
+  details.klasse > summary, details.bereich > summary { list-style: none; cursor: pointer;
+                             padding: 14px 0; display: block; }
+  details.klasse > summary::-webkit-details-marker,
+  details.bereich > summary::-webkit-details-marker { display: none; }
+  /* the arrow belongs to the name, so a long name wraps below it, not beside it */
+  details.klasse .name::before, details.bereich .name::before { content: "▸ "; color: var(--grau); }
+  details.klasse[open] .name::before, details.bereich[open] .name::before { content: "▾ "; }
+  details.klasse .name, details.bereich .name { font-weight: 700; color: var(--h2); font-size: 1.05rem; }
+  details.klasse .marken, details.bereich .marken { display: flex; gap: 6px; flex-wrap: wrap;
+                                                     margin-top: 8px; }
+  details.bereich > summary { display: flex; flex-wrap: wrap; align-items: center;
+                              justify-content: space-between; gap: 6px 14px; }
+  details.bereich .marken { margin-top: 0; }
+  details.bereich .name { color: var(--text); font-size: 1rem; }
+  details.bereich > :last-child { margin-bottom: 14px; }
+  /* „Mein Konto“: one card, a row per setting, separated by a line */
+  .liste { background: var(--karte); border: 1px solid var(--linie); border-radius: 16px;
+           padding: 0 18px; margin: 14px 0; }
+  .liste > details.bereich { background: none; border: 0; border-radius: 0; padding: 0;
+                             margin: 0; border-top: 1px solid var(--linie); }
+  .liste > details.bereich:first-child { border-top: 0; }
+  .liste > details.bereich > summary { padding: 13px 0; }
+  .liste details.bereich .name::before { content: none; }
+  .liste details.bereich .name::after { content: " ›"; color: var(--grau); }
+  .liste details.bereich[open] .name::after { content: " ⌄"; }
+  .liste details.gefahr .name { color: #dc2626; }
+  /* inside the folded „Mein Konto“ the list needs no card of its own */
+  details.konto .liste { border: 0; padding: 0; margin: 0 0 8px; background: none; }
+  form.abmelden { margin: 18px 0 8px; }
+  .etikett { font-size: .8rem; padding: 2px 10px; border-radius: 999px; background: var(--hell);
+           color: var(--text); white-space: nowrap; }
+  .etikett.wichtig { background: var(--blau); color: #fff; }
+  .etikett.fertig { background: #DCFCE7; color: #166534; }
+  /* the upload buttons (_fotos_waehlen.html, 27.11.2026): two big buttons,
+     side by side on a computer, one under the other on a phone; the file
+     fields behind them only with script (without it they stay visible) */
+  .datei-knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 4px; }
+  .datei-knopf { flex: 1 1 220px; display: flex; align-items: center; justify-content: center;
+                 gap: 8px; min-height: 52px; padding: 10px 16px; border-radius: 14px;
+                 border: 2px dashed var(--blau); background: var(--hell); color: var(--h2);
+                 font-weight: 700; font-size: 1rem; cursor: pointer; margin: 0; text-align: center; }
+  .datei-knopf:hover, .datei-knopf:focus-within { background: var(--karte); }
+  .mit-skript .fotos-waehlen input[type=file] { position: absolute; width: 1px; height: 1px;
+                 opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
+  .mit-skript .fotos-waehlen .datei-knopf:has(+ input:focus-visible) { outline: 3px solid var(--blau); }
+  /* a computer has no camera to take a page with – the button would only open the file dialog */
+  @media (hover: hover) and (pointer: fine) { .kamera-knopf, .kamera-knopf-text { display: none; } }
+  /* the upload on top: only the field the chosen notebook needs (date or page) */
+  .mit-skript .fuer-ordnung[hidden] { display: none !important; }
+  .fotos-stand { margin: 6px 0; font-weight: 600; }
+  .fotos-stand button { margin-left: 6px; }
+  /* chosen: the upload button stands out */
+  form.dateien-gewaehlt button[type=submit] { box-shadow: 0 0 0 3px var(--hell), 0 0 0 5px var(--blau);
+                 font-size: 1rem; padding: 11px 22px; }
+  /* a short sentence to copy: readable text, not code (27.11.2026) */
+  textarea.kurz-text { font: inherit; font-size: 1rem; line-height: 1.4; resize: none; }
+  /* a second, quieter button beside the main one (27.11.2026) */
+  .knopf.gross { display: block; text-align: center; padding: 14px 18px; font-size: 1.05rem; }
+  .knopf.leise-knopf { background: transparent; color: var(--link); border: 1px solid var(--blau); }
+  .zeile .aktionen { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  /* the way into the app (_schritte.html, 27.11.2026): one line, swipeable on a phone */
+  nav.schritte { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+                 overflow-x: auto; scrollbar-width: none; margin: 0 0 14px; font-size: .85rem; }
+  nav.schritte::-webkit-scrollbar { display: none; }
+  nav.schritte > * { flex: none; white-space: nowrap; }
+  nav.schritte a, nav.schritte span:not(.pfeil) { padding: 4px 10px; border-radius: 999px;
+                 border: 1px solid var(--linie); color: var(--grau); text-decoration: none; }
+  nav.schritte .aktiv { border: 2px solid var(--blau); color: var(--h2); font-weight: 700; }
+  nav.schritte .pfeil { color: var(--grau); }
+  /* a badge that leads somewhere (e.g. „2 Seiten abschreiben ›“): a button */
+  a.etikett { text-decoration: none; padding: 6px 14px; }
+  a.etikett:hover, a.etikett:focus-visible { filter: brightness(1.12); }
+  .kacheln { list-style: none; padding: 0; margin: 0 0 12px; max-width: 1100px;
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+             gap: 10px; }
+  .kacheln li { margin: 0; }
+  .kacheln a { display: flex; flex-direction: column; justify-content: center; gap: 2px;
+               height: 100%; min-height: 4.2rem; padding: 10px 14px; text-decoration: none;
+               color: var(--text); background: var(--papier);
+               border: 1px solid var(--linie); border-radius: 12px; }
+  .kacheln a:hover, .kacheln a:focus { border-color: var(--blau); outline: none;
+                                       box-shadow: 0 0 0 2px var(--blau); }
+  .kacheln b { color: var(--h2); font-size: 1rem; }
+  .kacheln span { color: var(--grau); font-size: .82rem; line-height: 1.3; }
+  /* group label above the tiles of a class (Lernen, Heft fotografieren …) */
+  .gruppe { margin: 14px 0 6px; font-size: .78rem; font-weight: 700; letter-spacing: .06em;
+            text-transform: uppercase; color: var(--grau); }
+  details.klasse .gruppe:first-of-type { margin-top: 4px; }
+  .kacheln.wichtig a { border-color: var(--blau); border-width: 2px; }
+  details.alle { margin: 4px 0 8px; }
+  /* photos of the notebook page under an entry (account area) */
+  /* swipe through photos (continue scanning): one page wide, snapping; the
+     newest first in the source, row-reverse puts the older ones to the left
+     like a book and the strip starts at the newest (scroll origin right) */
+  .blaettern { display: flex; flex-direction: row-reverse; gap: 12px; overflow-x: auto;
+               scroll-snap-type: x mandatory;
+               -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+  .blaettern figure { flex: 0 0 100%; scroll-snap-align: start; margin: 0; max-width: 720px; }
+  .blaettern img { display: block; width: 100%; height: auto; border: 1px solid var(--linie);
+                   border-radius: 12px; background: #fff; }
+  /* „Fotos“: the upload of a notebook card, set off from its preview */
+  .heftkarte form.heft-hochladen { border-top: 1px solid var(--linie); margin-top: 14px;
+                                   padding-top: 12px; }
+  .kasten.zuordnen img { display: block; width: 100%; max-width: 720px; height: auto;
+                         border: 1px solid var(--linie); border-radius: 12px; background: #fff; }
+  .heftfotos { display: grid; gap: 12px; }
+  .heftfotos img { display: block; width: 100%; max-width: 720px; height: auto;
+                   border: 1px solid var(--linie); border-radius: 12px; background: #fff; }
+  /* row of ways from a page (Hefte, Hochladen): small flat buttons, not text */
+  nav.wege { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px; }
+  nav.wege a { font-size: .9rem; padding: 7px 14px; border-radius: 999px; text-decoration: none;
+               background: var(--hell); color: var(--text); border: 1px solid var(--linie); }
+  nav.wege a.haupt { background: var(--blau); color: #fff; border-color: var(--blau);
+                     font-weight: 600; }
+  nav.wege a:hover, nav.wege a:focus-visible { filter: brightness(1.08); }
+  /* the areas of a class on top of every page: the current one marked, open work blue */
+  nav.wege.bereiche { margin-top: -4px; padding-bottom: 14px; border-bottom: 1px solid var(--linie); }
+  nav.wege span.aktiv { font-size: .9rem; padding: 7px 14px; border-radius: 999px;
+                        font-weight: 700; color: var(--h2); border: 2px solid var(--blau); }
+  nav.wege a.aktiv { font-weight: 700; color: var(--h2); border: 2px solid var(--blau); }
+  /* on a phone one row to swipe instead of three or four lines (27.11.2026) */
+  @media (max-width: 600px) {
+    nav.wege.bereiche { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+                        -webkit-overflow-scrolling: touch; }
+    nav.wege.bereiche::-webkit-scrollbar { display: none; }
+    nav.wege.bereiche > * { flex: none; white-space: nowrap; }
+  }
+  /* a video of a draft, opened to check it (konto_entwurf.html) */
+  details.video { margin: 6px 0; }
+  details.video > summary { cursor: pointer; font-weight: 600; color: var(--blau); }
+  details.video iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0;
+                         margin-top: 10px; border-radius: 6px; }
+  /* the web app embedded (_app_vorschau.html); checked: covers the window */
+  .app-gross { position: absolute; opacity: 0; pointer-events: none; }
+  .app-rahmen { margin-top: 8px; }
+  .app-leiste { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .app-rahmen iframe { display: block; width: 100%; height: 80vh; border: 1px solid var(--linie);
+                       border-radius: 10px; background: #fff; }
+  .app-min { display: none; }
+  .app-gross:checked + .app-rahmen { position: fixed; inset: 0; z-index: 10000; margin: 0;
+                                     padding: 8px; background: var(--papier, #fff);
+                                     display: flex; flex-direction: column; }
+  .app-gross:checked + .app-rahmen iframe { flex: 1; height: auto; min-height: 0; }
+  .app-gross:checked + .app-rahmen .app-max { display: none; }
+  .app-gross:checked + .app-rahmen .app-min { display: inline-block; }
+  .app-rahmen:fullscreen { background: var(--papier, #fff); padding: 8px; }
+  nav.wege a.offen { background: var(--blau); color: #fff; border-color: var(--blau);
+                     font-weight: 600; }
+  /* ways of the page itself (below the areas): plainer, so the two rows differ */
+  nav.wege:not(.bereiche) a:not(.haupt) { background: none; font-size: .85rem;
+                                          color: var(--link); padding: 5px 12px; }
+  details.alle > summary { cursor: pointer; color: var(--blau); font-weight: 600; padding: 6px 0; }
+  .favoriten-link { margin: 4px 0 0; font-size: .85rem; }
+
+  /* Text eines Hefteintrags: gut lesbare Zeilenlänge, auch auf breiten Schirmen */
+  .text > * { max-width: 75ch; }
+
+  /* Lernkarten: am Desktop zwei nebeneinander */
+  .karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+            gap: 14px; align-items: start; }
+  .karten .kasten { margin: 0; }
+  .karte .frage { font-weight: 600; margin-bottom: 8px; }
+  .karte .antwort { white-space: pre-line; border-top: 1px solid var(--linie); padding-top: 8px; }
+  .medium { margin: 8px 0 10px; }
+  .quelle { color: var(--grau); font-size: .8rem; }
+
+  /* Vokabeln */
+  .tabelle { background: var(--karte); border: 1px solid var(--linie); border-radius: 16px;
+             overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 14px;
+           border-bottom: 1px solid var(--linie); }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:nth-child(even) { background: var(--hell); }
+  th { font-size: .85rem; color: var(--grau); font-weight: 600; }
+  /* timetable grid (Heftdienst): readable subjects, the table scrolls sideways on a phone */
+  table.stundenraster { width: auto; min-width: 100%; }
+  table.stundenraster td, table.stundenraster th { padding: 6px 6px; vertical-align: middle; }
+  table.stundenraster input { min-width: 8.5rem; width: 100%; margin: 0; padding: 6px 8px; }
+
+  footer { color: var(--grau); font-size: .85rem; border-top: 1px solid var(--linie);
+           padding: 16px 0 28px; }
+  footer a { color: inherit; }
+  @media (min-width: 900px) {
+    header { padding: 26px 0 36px; }
+    header img { width: 68px; height: 68px; border-radius: 16px; }
+    header h1 { font-size: 2rem; }
+  }
+  @media (max-width: 520px) { header h1 { font-size: 1.45rem; } }
+</style>
+</head>
+<body{% if in_app %} class="in-app"{% endif %}>
+<header>
+  <div class="innen">
+    <div class="marke">
+      <img src="data:image/png;base64,{{ icon }}" alt="">
+      <div>
+        <div class="name">Heftpilot</div>
+        <nav>{% block pfad %}{% endblock %}</nav>
+      </div>
+      {# „Übersicht“ here only on pages without a path – the others have it
+         there, it stood twice (27.11.2026) #}
+      {% if angemeldet_als %}<div class="konto">{{ angemeldet_als }}{% if not self.pfad()|trim %} ·
+        <a href="{{ pfad }}/konto/">Übersicht</a>{% endif %}</div>{% endif %}
+    </div>
+    <h1>{% block kopf %}{{ self.titel() }}{% endblock %}</h1>
+    {% block unter %}{% endblock %}
+  </div>
+</header>
+<div class="innen">
+<main>
+{% if wege and wege|length > 1 %}
+{# the areas of the class (navigation.py): same row on every account page #}
+<nav class="wege bereiche" aria-label="Bereiche der Klasse">
+  {% for w in wege %}{% if not w.verlinkt %}<span class="aktiv" aria-current="page">{{ w.titel }}{% if w.zahl %} ({{ w.zahl }}){% endif %}</span>{% else %}<a href="{{ pfad ~ w.weg }}"{% if w.zahl or w.aktiv %} class="{{ 'offen' if w.zahl }}{{ ' ' if w.zahl and w.aktiv }}{{ 'aktiv' if w.aktiv }}"{% endif %}{% if w.aktiv %} aria-current="true"{% endif %}>{{ w.titel }}{% if w.zahl %} ({{ w.zahl }}){% endif %}</a>{% endif %}{% endfor %}
+</nav>
+{% endif %}
+{% if meldungen %}<div class="meldungen" role="status">{% for m in meldungen %}
+<div class="kasten meldung {{ m[0] }}"><label class="schliessen" title="Meldung schließen" aria-label="Meldung schließen"><input type="checkbox" hidden>✕</label>{{ m[1] }}{% if m|length > 2 %}{% for label, ziel in m[2] %}
+  <br><a href="{{ ziel }}">{{ label }}</a>{% endfor %}{% endif %}</div>{% endfor %}</div>{% endif %}
+{% block inhalt %}{% endblock %}
+</main>
+<footer>Heftpilot – Abschriften aus dem Heft, nur zum Lesen.
+  {% if betreiber %}Betrieben von {{ betreiber }}.{% endif %}
+  <a href="{{ startseite }}" rel="noopener noreferrer">Über Heftpilot</a> ·
+  {# the handbook on every page (27.11.2026: it was linked nowhere in the account) #}
+  <a href="{{ pfad }}/anleitung.html" rel="noopener noreferrer">Anleitung</a> ·
+  <a href="{{ impressum }}" rel="noopener noreferrer">Impressum und Datenschutz</a>{% if quelltext %} ·
+  <a href="{{ quelltext }}" rel="noopener noreferrer">Quelltext</a> (AGPL-3.0){% endif %}</footer>
+</div>
+{# account pages: folded areas open where the address points (konto.KLAPPEN_JS) #}
+{% if angemeldet_als and klappen_js_version %}<script src="{{ pfad }}/konto/klappen.js?v={{ klappen_js_version }}" defer></script>{% endif %}
+</body>
+</html>

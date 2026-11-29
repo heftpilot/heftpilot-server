@@ -1,0 +1,27 @@
+{% extends "basis.html" %}
+{% block titel %}Nach Anki – Klasse {{ klasse.name }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }}</p>{% endblock %}
+{% block inhalt %}
+<div class="kasten">
+  <p>Die Karten und Vokabeln der Klasse als Paket für <a href="https://apps.ankiweb.net/"
+    rel="noopener noreferrer">Anki</a> – je Fach ein Stapel, darin je Eintrag ein eigener. Mit
+    Bildern und Ton; die Quelle steht auf der Rückseite. Ein neueres Paket ersetzt die Karten,
+    der Lernstand in Anki bleibt.</p>
+  <p class="leise">Nur zum eigenen Lernen – bitte nicht weitergeben (die Inhalte gehören der Klasse).</p>
+</div>
+{% if faecher %}
+<p class="nur-app leise">Die Anki-Pakete gibt es im Browser auf www.heftpilot.de.</p>
+<div class="kasten nur-browser">
+  <p><a class="knopf" href="{{ pfad }}/konto/anki/heftpilot-{{ klasse.ordner }}.apkg">Alle Fächer herunterladen</a></p>
+  <ul>
+    {% for f, n in faecher %}
+    <li><a href="{{ pfad }}/konto/anki/heftpilot-{{ klasse.ordner }}.apkg?fach={{ f.id }}">{{ f.name }}</a>
+      <span class="leise">({{ n }} Einträge)</span></li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<p class="leise">Noch keine Einträge.</p>
+{% endif %}
+{% endblock %}

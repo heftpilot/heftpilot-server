@@ -1,0 +1,44 @@
+{% extends "basis.html" %}
+{% block titel %}Alle freigeben – {{ klasse.name }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a> ›
+  <a href="{{ pfad }}/konto/entwuerfe/">Freigeben</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }} · {{ liste|length }} offene{{ "r" if liste|length == 1 }} Entw{{ "urf" if liste|length == 1 else "ürfe" }} – prüfen und auf einmal freigeben</p>{% endblock %}
+{% block inhalt %}
+{% if liste %}
+<form method="post" action="{{ pfad }}/konto/entwuerfe/alle">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+  {% for x in liste %}{% set e = x.e %}
+  <section class="kasten" id="entwurf-{{ e.id }}">
+    <label class="haken"><input type="checkbox" name="e_{{ e.id }}" value="ja" checked>
+      <span><b>{{ e|entwurf_titel }}</b> <span class="leise">{{ e.pfad }}</span> · {{ "neu" if x.neu else "Änderung" }} · von {{ x.von }}
+        {% if x.ohne_scan %}· <b>kein Scan</b>{% endif %}</span></label>
+    <p class="leise"><a href="{{ pfad }}/konto/entwuerfe/{{ e.id }}">einzeln ansehen</a> (Vorschau, Karten, Videos)</p>
+    <details class="mehr"{% if loop.length <= 3 %} open{% endif %}>
+      <summary>{{ "Text" if x.neu else "Änderungen" }} und {{ "Fotos" if x.fotos|length != 1 else "Foto" }}</summary>
+      <div class="diff">{% for art, z in x.unterschiede %}<div class="{{ art }}">{{ z }}</div>{% endfor %}</div>
+      {% for f in x.fotos %}
+      <p><a href="{{ pfad }}/konto/scans/seite/{{ f.id }}/gross" title="Antippen zum Vergrößern"><img loading="lazy" src="{{ pfad }}/konto/scans/seite/{{ f.id }}/bild" alt="Foto {{ loop.index }}"></a></p>
+      {% endfor %}
+    </details>
+  </section>
+  {% endfor %}
+  <div class="kasten">
+    {% if selbst %}
+    <p class="leise">An angehakten Entwürfen {{ a("hast du", "haben Sie") }} selbst geschrieben. Normalerweise gibt
+      ein anderer Moderator der Klasse frei (Vier-Augen-Prinzip).</p>
+    <label class="haken"><input type="checkbox" name="ohne_zweite_pruefung" value="ja">
+      <span>Ohne zweite Prüfung freigeben (wird je Entwurf vermerkt).</span></label>
+    {% endif %}
+    {% if ohne_scan %}
+    <label class="haken"><input type="checkbox" name="ohne_scan" value="ja">
+      <span>Entwürfe ohne Scan trotzdem freigeben (wird vermerkt).</span></label>
+    {% endif %}
+    <button type="submit">Angehakte freigeben</button>
+    <span class="leise">{% if klasse.quelle == "db" %}– danach werden die App-Pakete einmal neu gebaut{% else %}– danach die Dateien einzeln herunterladen und ins Klassen-Repo übernehmen{% endif %}</span>
+  </div>
+</form>
+{% else %}
+<div class="kasten"><p>Keine offenen Entwürfe, die {{ a("du", "Sie") }} freigeben {{ a("kannst", "können") }}.</p></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,55 @@
+[project]
+name = "heftpilot-server"
+version = "0.1.0"
+# server AGPL-3.0-or-later; src/heftpilot_format Apache-2.0 (own LICENSE)
+license = {text = "AGPL-3.0-or-later AND Apache-2.0"}
+description = "Heftpilot – Server für Lerninhalte aus dem eigenen Heft (Phase 0: Import, Datenbank, lesende API)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sqlalchemy>=2.0.30",
+    "alembic>=1.13",
+    "psycopg>=3.2",
+    "pydantic-settings>=2.4",
+    "jinja2>=3.1",
+    "markdown-it-py>=3",
+    # MCP server for moderators (OAuth endpoints, streamable HTTP)
+    "mcp>=2.3,<3",
+    # scan archive: uploads (multipart), images and PDFs without metadata
+    "python-multipart>=0.0.18",
+    "pillow>=11",
+    "pypdf>=5",
+    # PDF pages as images (pages of scans, for the AI and the browser)
+    "pypdfium2>=4.30",
+    # app access per family: passwords as Argon2id (app_zugang.py)
+    "argon2-cffi>=23.1",
+    # export of cards and vocabulary as Anki package (anki.py), MIT
+    "genanki>=0.13,<0.14",
+    # QR code to connect the app (konto_app.py), SVG, pure Python, BSD
+    "segno>=1.6,<2",
+    # „Zum Abschreiben“ as a PDF (abschrift_pdf.py), pure Python, LGPL-3.0
+    "fpdf2>=2.8,<3",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "httpx>=0.27"]
+# fertige libpq (Docker-Image, Pi); ohne braucht psycopg eine installierte libpq
+binaer = ["psycopg[binary]>=3.2"]
+
+[project.scripts]
+heftpilot = "heftpilot_server.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+heftpilot_server = ["migrationen/*.py", "migrationen/*.mako", "migrationen/versions/*.py",
+                    "vorlagen/*.html", "statisch/*.png", "statisch/*.jpg"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,78 @@
+{% extends "basis.html" %}
+{% block titel %}Abschreiben: {{ heft.fach.name }} – {{ heft.name }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a> ›
+  <a href="{{ pfad }}/konto/scans/abschreiben?klasse={{ klasse.ordner }}">Abschreiben</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }} · {{ posten|length }} Heftstelle{% if posten|length != 1 %}n{% endif %} auf einmal</p>{% endblock %}
+{% block inhalt %}
+{% set ids %}{% for x in fotos %}{{ x.id }}{% if not loop.last %},{% endif %}{% endfor %}{% endset %}
+<div class="kasten">
+  <p>Alle offenen Stellen dieses Hefts in einem Durchgang – ergänzt wird, was schon
+    abgeschrieben ist, neu angelegt, was noch fehlt:</p>
+  <ol>{% for q in posten %}
+    <li><b>{{ q.stelle_text }}</b> – {% if q.dokument %}Abschrift „{{ q.dokument.titel }}“ ergänzen{% else %}neu{% endif %}
+      ({{ "Foto" if q.fotos|length == 1 else q.fotos|length ~ " Fotos" }})
+      · <a class="leise" href="{{ pfad }}/konto/scans/{{ q.fotos[0].original_id }}?zurueck=abschreiben#seite-{{ q.fotos[0].nr }}">{{ "Seite" if heft.ordnung == "seite" else "Datum" }} ändern</a></li>{% endfor %}
+  </ol>
+  {% if rest %}<p class="leise">{{ rest }} weitere Stelle{% if rest != 1 %}n{% endif %} danach in
+    einem zweiten Durchgang – mehr auf einmal schaffen kostenlose KI-Programme oft nicht.</p>{% endif %}
+</div>
+
+{% for q in posten if q.pruefung %}
+<details class="bereich"{% if not q.pruefung.ok %} open{% endif %}>
+  <summary><span class="name">{{ q.stelle_text }} · {{ q.pfad }}</span>
+    <span class="marken"><span class="etikett">{% if q.pruefung.ok %}ok{% else %}{{ q.pruefung.fehler|length }} Fehler{% endif %}</span></span></summary>
+  {% if q.pruefung.fehler %}<div class="kasten meldung fehler"><ul>{% for f in q.pruefung.fehler %}<li>{{ f }}</li>{% endfor %}</ul></div>{% endif %}
+  {% if q.pruefung.hinweise %}<div class="kasten meldung hinweis"><ul>{% for x in q.pruefung.hinweise %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
+  <div class="kasten text">{{ q.vorschau|safe }}</div>
+</details>
+{% endfor %}
+
+<div class="mit-fotos">
+<details class="fotos-spalte" open>
+  <summary>{{ fotos|length }} Fotos</summary>
+  {% set nr = namespace(i=0) %}
+  {% for q in posten %}{% for x in q.fotos %}{% set nr.i = nr.i + 1 %}
+  <figure>
+    <a href="{{ pfad }}/konto/scans/seite/{{ x.id }}/gross" target="_blank" rel="noopener" title="Antippen zum Vergrößern"><img
+      src="{{ pfad }}/konto/scans/seite/{{ x.id }}/bild" alt="Foto {{ nr.i }}" loading="lazy"></a>
+    <figcaption class="leise">Foto {{ nr.i }} · {{ q.stelle_text }}</figcaption>
+  </figure>
+  {% endfor %}{% endfor %}
+</details>
+<form method="post" action="{{ pfad }}/konto/bearbeiten/heft/">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+  <input type="hidden" name="heft" value="{{ heft.id }}">
+  <input type="hidden" name="stellen" value="{{ stellen }}">
+  <ol>
+    <li>Den Prompt kopieren und im KI-Programm einfügen.
+      <div class="mit-knopf">
+        <textarea id="ki_prompt" rows="8" readonly>{{ ki_prompt }}</textarea>
+        <button type="button" class="kopieren" data-kopieren="ki_prompt" hidden
+                title="Prompt kopieren">⧉ kopieren</button>
+      </div></li>
+    <li>Dort <b>alle {{ fotos|length }} Fotos in dieser Reihenfolge</b> anhängen – am einfachsten als ein PDF:
+      {# in the app: the app catches data-app-teilen and opens the share sheet (27.11.2026) #}
+      <a class="knopf nur-app" data-app-teilen href="{{ pfad }}/konto/bearbeiten/fotos.pdf?klasse={{ klasse.ordner }}&amp;fotos={{ ids }}">Alle {{ fotos|length }} Fotos teilen (an die KI-App)</a>
+      <a class="knopf nur-browser" hidden data-teilen href="{{ pfad }}/konto/bearbeiten/fotos.pdf?klasse={{ klasse.ordner }}&amp;fotos={{ ids }}">An KI-App teilen (PDF)</a>
+      <a class="knopf nur-browser" href="{{ pfad }}/konto/bearbeiten/fotos.pdf?klasse={{ klasse.ordner }}&amp;fotos={{ ids }}" download>Alle {{ fotos|length }} Fotos als PDF</a>
+      <span class="leise nur-browser">oder als <a href="{{ pfad }}/konto/bearbeiten/fotos.zip?klasse={{ klasse.ordner }}&amp;fotos={{ ids }}">ZIP mit Bildern</a></span></li>
+    <li>Die Antwort kopieren (der Codeblock mit allen {{ posten|length }} Dateien – ein Knopf
+      „Kopieren“ reicht) und hier einfügen; Heftpilot teilt sie selbst auf. Hat das
+      KI-Programm doch mehrere Blöcke gemacht: die ganze Antwort kopieren (z. B. in Gemini
+      der Knopf unter der Antwort), auch das geht.</li>
+  </ol>
+  <label for="antwort">Antwort des KI-Programms</label>
+  <button type="button" class="klein leise" data-markieren="antwort" hidden
+          title="Danach die Antwort einfügen – sie ersetzt den alten Text">Alles markieren</button>
+  <textarea id="antwort" name="antwort" rows="24" spellcheck="true">{{ antwort }}</textarea>
+  <p class="leise">Gespeichert werden {{ posten|length }} Entwürfe; in der App sind sie erst nach der
+    Freigabe. Einzeln bearbeiten geht weiter über „abschreiben“ bzw. „vergleichen“ auf der Liste.</p>
+  <button type="submit" name="aktion" value="pruefen" class="leise">Prüfen und Vorschau</button>
+  <button type="submit" name="aktion" value="speichern">Alle als Entwürfe speichern</button>
+</form>
+</div>
+<p class="leise">Die Fotos gehen dabei an den Anbieter des KI-Programms. Nur Fotos ohne Namen und
+  Noten verwenden.</p>
+<script src="{{ pfad }}/konto/kopieren.js?v={{ kopieren_version }}" defer></script>
+{% endblock %}

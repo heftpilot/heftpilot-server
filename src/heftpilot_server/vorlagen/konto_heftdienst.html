@@ -1,0 +1,263 @@
+{% extends "basis.html" %}
+{% block titel %}Heftcrew – Klasse {{ klasse.name }}{% endblock %}
+{% block pfad %}<a href="{{ pfad }}/konto/">Übersicht</a>{% endblock %}
+{% block unter %}<p class="unter">{{ klasse|klassenname }}</p>{% endblock %}
+{% macro formular(ziel, fach, w=None) -%}
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+<input type="hidden" name="fach" value="{{ fach }}">
+{% if w %}<input type="hidden" name="jahr" value="{{ w.jahr }}">
+<input type="hidden" name="woche" value="{{ w.woche }}">{% endif %}
+{%- endmacro %}
+{% block inhalt %}
+<div class="kasten">
+  <p>In der Heftcrew fotografiert je Fach eine Familie die neuen Heftseiten – freiwillig und so,
+    wie es passt. {{ a("Such dir ein Fach aus; klappt es in einer Woche nicht, gib sie einfach ab.",
+                       "Suchen Sie sich ein Fach aus; klappt es in einer Woche nicht, geben Sie sie einfach ab.") }}
+    {% if moderator %}Als Moderator {{ a("siehst du, wer welches Fach hat, und kannst", "sehen Sie, wer welches Fach hat, und können") }} Familien
+    eintragen.{% else %}Wer welches Fach hat, sehen nur die Moderatoren.{% endif %}</p>
+</div>
+
+{% if luecken %}
+<div class="kasten meldung hinweis"><b>Noch ohne Foto</b> (laut Stundenplan, letzte und diese Woche):
+  <ul>{% for z in luecken %}<li>{{ z }}</li>{% endfor %}</ul>
+  <a href="{{ pfad }}/konto/scans/?klasse={{ klasse.ordner }}">Heftseiten hochladen ›</a></div>
+{% endif %}
+
+{% if an and wochenstunden|selectattr(1)|list %}
+<details class="bereich" id="stunden"{% if moderator %} open{% endif %}>
+<summary><span class="name">{{ "Stunden der Woche" if moderator else a("Deine", "Ihre") ~ " Stunden – nichts Neues oder ausgefallen?" }}</span></summary>
+{% for w, liste in wochenstunden if liste %}
+<div class="kasten">
+  <p><b>{{ w.text }}</b></p>
+  {% for tag, stunden_ in liste|groupby("tag") %}
+  <div class="zeile">
+    <span><b>{{ wochentage[tag.weekday()] }} {{ tag.strftime("%d.%m.") }}</b>
+      {% for x in stunden_ %}<br>{{ namen_faecher[x.fach] }}:
+      {% if x.vertretung and not x.art %}<span class="leise">Vertretung – vielleicht nichts Neues;</span>{% endif %}
+      {% if x.art == "ausfall" %}<span class="leise">fiel aus{% if x.ganzer_tag %} (ganzer Tag){% endif %}</span>
+      {% elif x.art == "nichts" %}<span class="leise">nichts Neues im Heft</span>
+      {% elif x.fehlt %}<span class="leise">Foto fehlt</span>
+      {% elif x.spaeter %}<span class="leise">kommt noch</span>
+      {% else %}<span class="leise">Foto da</span>{% endif %}
+      {% if x.einzeln %}<span class="leise">(nur die {{ x.einzeln|join(". und ") }}. Std. fällt aus)</span>{% endif %}
+      {% if x.darf and not x.ganzer_tag and (x.selbst or not x.art) %}
+      {% set moeglich = [("nein", "zurücknehmen")] if x.art else
+                        ([("ausfall", "fiel aus")] if x.spaeter else
+                         [("nichts", "nichts Neues"), ("ausfall", "fiel aus")]) %}
+      {% for aktion, knopf in moeglich %}
+      {% if x.art or x.fehlt or x.spaeter %}
+      <form class="inline" method="post" action="{{ pfad }}/konto/heftdienst/ausfall#stunden">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+        <input type="hidden" name="tag" value="{{ tag.isoformat() }}">
+        <input type="hidden" name="fach" value="{{ x.fach }}">
+        <input type="hidden" name="aktion" value="{{ aktion }}">
+        <button type="submit" class="leise">{{ knopf }}</button>
+      </form>
+      {% endif %}
+      {% endfor %}
+      {% endif %}{% endfor %}</span>
+    {% if moderator %}{% set ganz = stunden_|selectattr("ganzer_tag")|list %}
+    <form class="inline" method="post" action="{{ pfad }}/konto/heftdienst/ausfall#stunden">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+      <input type="hidden" name="tag" value="{{ tag.isoformat() }}">
+      <input type="hidden" name="fach" value="">
+      <input type="hidden" name="aktion" value="{{ 'nein' if ganz else 'ja' }}">
+      <button type="submit" class="leise">{{ "Tag findet doch statt" if ganz else "ganzer Tag fiel aus" }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+<p class="leise">Gab es in einer Stunde kein neues Blatt und keinen Eintrag, {{ a("tipp auf", "tippen Sie auf") }}
+  „nichts Neues“; fiel sie aus, auf „fiel aus“ – dann fehlt dort kein Foto und es kommt keine
+  Erinnerung. Zu sehen sind nur die Tage, an denen das Fach laut Stundenplan dran ist.</p>
+</details>
+{% endif %}
+
+{% if an and faecher %}
+<h2>Fächer (ganzes Schuljahr)</h2>
+<div class="kasten">
+  {% for f in faecher %}
+  {% set pt = paten.get(f.id) %}
+  <div class="zeile">
+    <span><b>{{ f.name }}</b><br><span class="leise">
+      {% if pt and pt.person_id == ich %}{{ a("deine Familie", "Ihre Familie") }}{% elif pt %}{% if moderator %}{{ namen.get(pt.person_id, "?") }}{% else %}vergeben{% endif %}{% else %}noch frei{% endif %}</span></span>
+    <span class="aktionen">
+      {% if pt and (pt.person_id == ich or moderator) %}
+      <form class="inline" method="post" action="{{ pfad }}/konto/heftdienst/fach">
+        {{ formular("fach", f.id) }}
+        <input type="hidden" name="aktion" value="abgeben">
+        <button type="submit" class="leise">Fach abgeben</button>
+      </form>
+      {% endif %}
+      {% if not pt %}
+      <form class="inline" method="post" action="{{ pfad }}/konto/heftdienst/fach">
+        {{ formular("fach", f.id) }}
+        <button type="submit">Fach übernehmen</button>
+      </form>
+      {% endif %}
+      {% if moderator and familien %}
+      <form class="inline" method="post" action="{{ pfad }}/konto/heftdienst/fach">
+        {{ formular("fach", f.id) }}
+        <select name="fuer" aria-label="Familie für {{ f.name }}">
+          {% for x in familien %}<option value="{{ x.id }}"{% if pt and pt.person_id == x.id %} selected{% endif %}>{{ x.anzeigename }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="leise">{{ "umverteilen" if pt else "eintragen" }}</button>
+      </form>
+      {% endif %}
+    </span>
+  </div>
+  {% endfor %}
+</div>
+
+<details class="bereich"{% if moderator %} open{% endif %}>
+<summary><span class="name">Wochen bis zu den Ferien</span>
+  <span class="marken"><span class="etikett">einzelne Wochen übernehmen oder abgeben</span></span></summary>
+<div class="tabelle">
+<table>
+  <thead><tr><th>Woche</th>{% for f in faecher %}<th>{{ f.name }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for w in wochen %}
+  <tr>
+    <td>{{ w.text }}</td>
+    {% for f in faecher %}
+    {% set z = plan[(f.id, w.jahr, w.woche)] %}
+    <td>
+      {% if z.person == ich %}
+      <b>{{ a("du", "Sie") }}</b>{% if not z.pate %} <span class="leise">(Vertretung)</span>{% endif %}
+      <form class="inline" method="post" action="{{ pfad }}/konto/heftdienst/freigeben">
+        {{ formular("freigeben", f.id, w) }}
+        <button type="submit" class="leise">diese Woche abgeben</button>
+      </form>
+      {% elif z.person %}
+      {% if moderator %}{{ namen.get(z.person, "?") }}{% if not z.pate %} <span class="leise">(Vertretung)</span>{% endif %}
+      <form class="inline" method="post" action="{{ pfad }}/konto/heftdienst/freigeben">
+        {{ formular("freigeben", f.id, w) }}
+        <button type="submit" class="leise">abgeben</button>
+      </form>
+      {% else %}<span class="leise">vergeben</span>{% endif %}
+      {% else %}
+      <form class="inline" method="post" action="{{ pfad }}/konto/heftdienst/eintragen">
+        {{ formular("eintragen", f.id, w) }}
+        <button type="submit">frei – übernehmen</button>
+      </form>
+      {% if moderator and familien %}
+      <form class="inline" method="post" action="{{ pfad }}/konto/heftdienst/eintragen">
+        {{ formular("eintragen", f.id, w) }}
+        <select name="fuer" aria-label="Familie eintragen">
+          {% for x in familien %}<option value="{{ x.id }}">{{ x.anzeigename }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="leise">eintragen</button>
+      </form>
+      {% endif %}
+      {% endif %}
+    </td>
+    {% endfor %}
+  </tr>
+  {% else %}
+  <tr><td colspan="{{ faecher|length + 1 }}" class="leise">Bis zu den nächsten Ferien gibt es keine Schulwoche mehr.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="leise">In Ferien und an Feiertagen (Bayern) gibt es nichts zu fotografieren.</p>
+</details>
+{% elif not moderator %}
+<p class="leise">In dieser Klasse gibt es noch keine Heftcrew.</p>
+{% endif %}
+
+{# rarely changed settings: folded (open where a form came back, #anchor) #}
+{% if moderator %}
+<details class="bereich" id="faecher"{% if not an %} open{% endif %}>
+<summary><span class="name">Fächer der Heftcrew</span>
+  <span class="marken"><span class="etikett">{{ gewaehlt|length }}</span></span></summary>
+<form class="schmal" method="post" action="{{ pfad }}/konto/heftdienst/faecher#faecher">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+  {% for fid, name in alle_faecher %}
+  <label class="haken"><input type="checkbox" name="fach_{{ fid }}" value="ja"{% if fid in gewaehlt %} checked{% endif %}> {{ name }}</label>
+  {% endfor %}
+  <p class="leise">{% if an %}Ohne Haken bei allen Fächern ist die Heftcrew aus.{% else %}Vorbelegt
+    sind die Fächer mit Heft in Heftpilot. Mit „Speichern“ ist die Heftcrew an.{% endif %}</p>
+  <button type="submit">Speichern</button>
+</form>
+</details>
+{% endif %}
+
+{% if verwalten %}
+<details class="bereich" id="stundenplan"{% if klasse.quelle == "db" and not raster %} open{% endif %}>
+<summary><span class="name">Stundenplan</span></summary>
+{% if klasse.quelle == "db" %}
+<form method="post" action="{{ pfad }}/konto/heftdienst/stundenplan#stundenplan">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+  <p>Je Stunde und Tag das Fach. Daraus weiß die Heftcrew, an welchen Tagen ein Foto fehlt
+    {%- if klasse.webuntis_ical %} – solange das Kalender-Abo unten die Woche liefert, gilt das Abo{% endif %}.
+    Mehrere Gruppen in einer Stunde mit „/“ trennen (K/Ev/Eth). Stunden ohne Heft wie Sport
+    oder Lernzeit einfach so eintragen – sie stehen im Plan, nach einem Foto fragt dort niemand.</p>
+  <datalist id="faecherliste">
+    {% for fid, name in alle_faecher %}<option value="{{ name }}">{% endfor %}
+  </datalist>
+  <div class="tabelle">
+  <table class="stundenraster">
+    <thead><tr><th>Std.</th>{% for t in tage %}<th>{{ t }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for nr in range(1, stunden + 1) %}
+    <tr><td>{{ nr }}</td>
+      {% for t in tage %}
+      <td><input name="z_{{ nr }}_{{ loop.index0 }}" list="faecherliste" maxlength="120"
+        value="{{ raster.get(nr, {}).get(loop.index0, '') }}" aria-label="{{ t }}, {{ nr }}. Stunde"></td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <button type="submit">Stundenplan speichern</button>
+</form>
+{% else %}
+<p class="leise">Der Stundenplan dieser Klasse steht in der <code>klasse.md</code> im
+  Klassen-Repo.</p>
+{% endif %}
+</details>
+
+<details class="bereich" id="webuntis">
+<summary><span class="name">Kalender-Abo (freiwillig)</span>
+  {% if klasse.webuntis_ical %}<span class="marken"><span class="etikett{% if klasse.webuntis_fehler %} wichtig{% endif %}">{{ "Fehler" if klasse.webuntis_fehler else "eingetragen" }}</span></span>{% endif %}</summary>
+<div class="schmal">
+  {% if klasse.webuntis_ical %}
+  <p>Eingetragen. {% if klasse.webuntis_stand %}Zuletzt gelesen {{ klasse.webuntis_stand|zeit("%d.%m.%Y %H:%M") }}{% if webuntis_faecher %} – erkannte Fächer: {{ webuntis_faecher }}{% endif %}.{% endif %}
+    Stunden und Ausfälle kommen damit aus dem Kalender; jede Nacht neu.</p>
+  {% if klasse.webuntis_fehler %}<p class="meldung fehler">{{ klasse.webuntis_fehler }}</p>{% endif %}
+  {% else %}
+  <p>Bietet die Schule einen Kalender zum Abonnieren an (WebUntis „Stundenplan abonnieren“,
+    andere Schulsoftware, ein eigener Kalender), erkennt Heftpilot damit auch ausgefallene
+    Stunden. Ohne Abo gilt der Stundenplan oben; Ausfälle melden dann die Familien.</p>
+  {% endif %}
+  <form method="post" action="{{ pfad }}/konto/heftdienst/webuntis#webuntis">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+    <label for="adresse">Adresse des Kalender-Abos (iCal)</label>
+    <input id="adresse" type="password" name="adresse" autocomplete="off" required
+           placeholder="https://… oder webcal://…">
+    <p class="leise">Die Adresse enthält meist einen geheimen Schlüssel: Heftpilot speichert sie nur
+      in seiner Datenbank, zeigt sie nie wieder an und behält aus dem Kalender nur Tag, Uhrzeit,
+      Fach und „entfällt“ – keine Lehrkräfte, Räume oder Namen.</p>
+    <button type="submit">{{ "Neu eintragen und lesen" if klasse.webuntis_ical else "Eintragen und lesen" }}</button>
+  </form>
+  {% if klasse.webuntis_ical %}
+  <form method="post" action="{{ pfad }}/konto/heftdienst/webuntis#webuntis">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="klasse" value="{{ klasse.ordner }}">
+    <input type="hidden" name="aktion" value="entfernen">
+    <button type="submit" class="leise">Kalender-Abo entfernen</button>
+  </form>
+  {% endif %}
+</div>
+</details>
+{% endif %}
+{% endblock %}
